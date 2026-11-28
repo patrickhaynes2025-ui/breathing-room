@@ -12,7 +12,7 @@ export const CONFIG = {
   SUPABASE_URL: '', SUPABASE_ANON_KEY: '',
   HELPLINE_URL: 'https://findahelpline.com',
   /* Where reminders link back to. Empty: the page's own address. Set this to the live URL once deployed. */
-  APP_URL: '',
+  APP_URL: 'https://breathing-room-five.vercel.app',
   PREVIEW_URL: 'https://claude.ai/artifact/Vg9siHZYCaKieeoktATnHw',
   /* Server route for the guide on the live site (Vercel function in ../api/guide.js). */
   GUIDE_ROUTE: '/api/guide'
