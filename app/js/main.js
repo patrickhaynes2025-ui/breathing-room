@@ -1,0 +1,294 @@
+import {CONFIG} from './config.js';
+import {Store,dayKey} from './store.js';
+import {Nebula as Sky} from './nebula.js';
+import {Score} from './score.js';
+import {PPG} from './ppg.js';
+import {Guide} from './guide.js';
+import {Guide2,goalKind,templateSteps,withHow} from './ai.js';
+import {Learn} from './learn.js';
+import {Remind} from './remind.js';
+Learn.train(Store.sessions);
+
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e;};
+const score=new Score();
+let KNOW=null,session=null,ppgAbort=null;
+const prefs=Object.assign({pace:CONFIG.PACE_DEFAULT,sound:true,binaural:false},(()=>{try{return JSON.parse(localStorage.getItem('br.prefs'))||{};}catch(e){return {};}})());
+const savePrefs=()=>{try{localStorage.setItem('br.prefs',JSON.stringify(prefs));}catch(e){}};
+
+/* ---------- first paint, then the painting ---------- */
+try{new PerformanceObserver(l=>{for(const e of l.getEntries())if(e.name==='first-contentful-paint')Store.track('fcp',{ms:Math.round(e.startTime)});}).observe({type:'paint',buffered:true});}catch(e){}
+const syncMem=()=>Sky.setMemories(Store.sessions.filter(s=>s.action));
+requestAnimationFrame(()=>{Sky.init($('#sky')).then(ok=>{if(!ok)document.body.classList.add('nosky');Sky.setCalm(0);syncMem();Sky.onTap=x=>{score.resume().then(()=>score.touch(x));};});});
+fetch('content/know.json').then(r=>r.json()).then(k=>{KNOW=k;}).catch(()=>{});
+
+/* ---------- screens ---------- */
+const ORDER=['breathe','know','do'];
+function show(id){const cur=$('.screen.on');
+  if(cur&&cur.id!==id){cur.classList.remove('on');setTimeout(()=>{if(!cur.classList.contains('on'))cur.hidden=true;},900);}
+  const n=$('#'+id);n.hidden=false;requestAnimationFrame(()=>n.classList.add('on'));if(n.classList.contains('scroll'))n.scrollTop=0;
+  document.body.dataset.screen=id;
+  const st=id==='after'?'breathe':id;$$('#steps li').forEach(li=>{const i=ORDER.indexOf(li.dataset.s),j=ORDER.indexOf(st);li.classList.toggle('on',i===j);li.classList.toggle('past',j>i);if(i===j)li.setAttribute('aria-current','step');else li.removeAttribute('aria-current');});
+  Sky.setCalm(id==='breathe'?1:id==='home'||id==='done'||id==='after'?.35:0);
+  if(id!=='breathe')Sky.setBreath(0);
+  const h=n.querySelector('h1');if(h&&cur){h.setAttribute('tabindex','-1');setTimeout(()=>h.focus({preventScroll:true}),50);}
+  Store.track('screen',{id});
+  if(RENDER[id])RENDER[id]();}
+$$('[data-go]').forEach(b=>b.addEventListener('click',()=>{score.tick();show(b.dataset.go);}));
+$('#homeBtn').onclick=()=>{if(['breathe'].includes(document.body.dataset.screen))stopBreath(false);show('home');};
+
+/* ---------- first visit ---------- */
+const PROFS=[['creator','Creators and online business'],['real-estate','Real estate'],['software','Software and product'],['marketing','Marketing and creative'],['any','Another field']];
+const GOAL_EX=['Launch a digital product that earns while I sleep','Get promoted to team lead','Earn more from my work','Build a three month cash cushion','Move into a new role','Stay valuable as AI changes my field'];
+const profLabel=v=>(PROFS.find(x=>x[0]===v)||[,'my field'])[1];
+function chipGroup(box,opts,cur,onPick,radio=true){box.textContent='';for(const [v,l] of opts){const b=el('button','chip',l);b.type='button';
+  if(radio){b.setAttribute('role','radio');b.setAttribute('aria-checked',String(v===cur));}
+  b.onclick=()=>{if(radio){box.querySelectorAll('.chip').forEach(c=>c.setAttribute('aria-checked','false'));b.setAttribute('aria-checked','true');}score.tick();onPick(v);};box.append(b);}}
+/* phones only allow sound after a tap, and only if it starts inside that tap */
+const unlockAudio=()=>{score.unlock();if(score.running)['pointerdown','touchend','keydown'].forEach(t=>removeEventListener(t,unlockAudio,true));};
+['pointerdown','touchend','keydown'].forEach(t=>addEventListener(t,unlockAudio,true));
+function showHow(box,x,title){box.textContent='';box.hidden=false;
+  if(title)box.append(el('p','small mute',title));box.append(el('h2','h3',x.step));
+  if(x.done){const d=el('p','body');d.append(el('b',null,'Done looks like: '),document.createTextNode(x.done));box.append(d);}
+  if(x.how&&x.how.length){box.append(el('p','label','How to do it well'));const ol=el('ol','howlist');x.how.forEach(h=>ol.append(el('li',null,h)));box.append(ol);}
+  if(x.tip){const t=el('p','tip');t.append(el('b',null,'Tip: '),document.createTextNode(x.tip));box.append(t);}}
+function remindCard(box){const p=Store.profile||{};const r=prefs.reminder;box.hidden=false;
+  const t=box.querySelector('.rTime'),g=box.querySelector('.rG'),i=box.querySelector('.rI'),d=box.querySelector('.rDone');
+  if(r&&r.time)t.value=r.time;d.hidden=!r;i.hidden=!Remind.canIcs();
+  const sync=()=>{g.href=Remind.googleUrl(t.value||'07:30',p.goal);if(Remind.canIcs())i.href=Remind.icsHref(t.value||'07:30',p.goal);};sync();t.oninput=sync;
+  const mark=via=>{prefs.reminder={time:t.value||'07:30',via,at:new Date().toISOString()};savePrefs();Store.track('reminder_set',{via,time:prefs.reminder.time});d.hidden=false;score.chime();};
+  g.onclick=()=>mark('google');i.onclick=()=>mark('ics');}
+const RENDER={};
+RENDER.setup=()=>{const p=Store.profile||{};let prof=p.profession||null;const g=$('#goal');g.value=p.goal||'';
+  const upd=()=>{$('#setupSave').disabled=!(prof&&g.value.trim().length>3);};
+  chipGroup($('#profChips'),PROFS,prof,v=>{prof=v;upd();});
+  chipGroup($('#goalEx'),GOAL_EX.map(x=>[x,x]),null,v=>{g.value=v;g.focus();g.oninput();},false);
+  g.oninput=()=>{if(!prof&&goalKind(g.value)==='product'){prof='creator';chipGroup($('#profChips'),PROFS,prof,v=>{prof=v;upd();});}upd();};upd();
+  $('#setupSave').onclick=()=>{const goal=g.value.trim();const changed=goal!==p.goal;
+    Store.setProfile({profession:prof,goal,sessionLength:10,...(changed?{plan:null,goalSetAt:new Date().toISOString()}:{})});Store.track('setup_done',{profession:prof});show('plan');};};
+
+/* ---------- the plan, made with the guide ---------- */
+let planDraft=null;
+function drawPlan(){const ol=$('#miles');ol.textContent='';
+  planDraft.milestones.forEach((m,i)=>{const li=el('li');const t=el('input');t.className='mt';t.value=m.title;t.maxLength=90;t.setAttribute('aria-label','Milestone '+(i+1));t.oninput=()=>{m.title=t.value;};
+    li.append(el('span','mn','Month '+(i+1)),t,el('p','small mute',m.why));ol.append(li);});
+  $('#planOk').disabled=false;}
+async function makePlan(feedback){const p=Store.profile;$('#planOk').disabled=true;$('#planRevise').disabled=true;
+  $('#planStatus').textContent=feedback?'The guide is revising your plan…':'The guide is drafting your plan…';
+  const r=await Guide2.plan(p.goal,profLabel(p.profession),feedback,feedback?planDraft.milestones.map(({title,why})=>({title,why})):null);
+  $('#planRevise').disabled=false;
+  if(r.crisis){$('#planStatus').textContent='';crisis();return;}
+  planDraft=r;drawPlan();
+  $('#planStatus').textContent=r.source==='claude'?'Drafted by the guide. Edit any line, or ask for changes below.':'A starting plan. The guide could not be reached here, so edit the lines to fit you.';}
+RENDER.plan=()=>{const p=Store.profile||{};$('#planGoal').textContent='Goal: '+p.goal;$('#planAsk').value='';
+  if(p.plan){planDraft={source:'saved',milestones:p.plan.milestones.map(m=>({...m}))};drawPlan();$('#planStatus').textContent='Your current plan. Edit it or ask the guide for changes.';}
+  else{$('#miles').textContent='';makePlan();}};
+$('#planRevise').onclick=()=>{const f=$('#planAsk').value.trim();if(!f){$('#planAsk').focus();return;}score.tick();makePlan(f);$('#planAsk').value='';};
+$('#planOk').onclick=()=>{const old=(Store.profile||{}).plan;const ms=planDraft.milestones.map((m,i)=>({title:(m.title||'').trim()||'Milestone '+(i+1),why:m.why,done:old&&old.milestones[i]?old.milestones[i].done:false}));
+  Store.setProfile({planVer:2,plan:{milestones:ms,current:Math.max(0,ms.findIndex(m=>!m.done))}});Store.track('plan_set',{source:planDraft.source});score.chime();show('home');};
+function crisis(){const d=$('#planStatus');d.textContent='';const a=el('a',null,'find someone to talk to right now');a.href=CONFIG.HELPLINE_URL;a.target='_blank';a.rel='noopener';
+  d.append(document.createTextNode('It sounds like things are heavy right now. Please '),a,document.createTextNode('. This can wait.'));}
+const curMile=()=>{const pl=(Store.profile||{}).plan;if(!pl)return null;return pl.milestones[pl.current]||pl.milestones[pl.milestones.length-1];};
+
+/* ---------- home ---------- */
+RENDER.home=()=>{const p=Store.profile||{};if(!p.goal){show('setup');return;}if(!p.plan){show('plan');return;}
+  if(!prefs.reminder&&Store.sessions.some(x=>x.action))remindCard($('#homeRemind'));else $('#homeRemind').hidden=true;
+  const fu=Store.pendingFollowUp();
+  $('#hello').textContent=Guide.greeting();
+  const h=$('#homeH');h.textContent=p.goal;h.classList.toggle('hero',p.goal.length<48);
+  /* the plan as a track: done, current, ahead */
+  const tr=$('#track');tr.textContent='';p.plan.milestones.forEach((m,i)=>{const li=el('li',m.done?'done':i===p.plan.current?'now':'');
+    li.append(el('span','dot'),el('span','t',m.title));if(i===p.plan.current&&!m.done){const steps=Store.sessions.filter(x=>x.action&&x.mile===i).length;
+      li.append(el('span','n',steps?steps+(steps===1?' step so far':' steps so far'):'Up next'));
+      if(steps>=3){const b=el('button','link','Mark reached');b.onclick=()=>{p.plan.milestones[i].done=true;p.plan.current=Math.min(i+1,p.plan.milestones.length-1);Store.setProfile({plan:p.plan});Store.track('milestone_done',{i});score.chime();RENDER.home();};li.append(b);}}
+    tr.append(li);});
+  $('#follow').hidden=!fu;$('#followThanks').hidden=true;
+  if(fu){$('#followAct').textContent='“'+fu.action+'”';
+    $$('#follow [data-out]').forEach(b=>b.onclick=()=>{Store.update(fu.id,{outcome:b.dataset.out,outcomeAt:new Date().toISOString()});Learn.train(Store.sessions);Store.track('action_outcome',{outcome:b.dataset.out});score.tick(true);
+      $('#follow').hidden=true;const t=$('#followThanks');t.textContent=Guide.afterOutcome(b.dataset.out);t.hidden=false;});}
+  const today=Store.today();const doneToday=today&&today.action;
+  $('#beginBtn').textContent=doneToday?'Breathe again':today&&today.breathSec?'Continue today’s step':'Take today’s step';
+  const st=stats();$('#how').open=st.total<2;
+  $('#streak').textContent=st.streak>1?st.streak+' days in a row':'Best with headphones.';
+  const n=Store.sessions.filter(x=>x.action).length;$('#windNote').textContent=n?'Your nebula holds a cloud for each of your '+n+(n===1?' step':' steps')+'. Drag to look around it.':'Drag to look around the nebula. Tap to light the gas.';};
+$('#beginBtn').onclick=async()=>{score.unlock();await score.resume();score.tick();
+  const t=Store.today();if(t&&t.breathSec&&!t.action){session=t;show(t.knowRead?'do':'know');return;}
+  session=Store.openToday();Store.track('session_start',{returning:Store.sessions.length>1});startBreathe();};
+
+/* ---------- breathe ---------- */
+const B={on:false,t:0,last:0,phase:'',phaseStart:0,raf:0,capI:0,paused:false};
+const CAPS=[[2,'Let your shoulders drop. Follow the light as it gathers and lets go.'],[24,'Breathe in gently through your nose as the gas draws toward the light.'],[48,'And out, slowly, a little longer than the in breath.'],[96,'If your mind wanders, that is fine. Come back to the next breath.'],[150,'A few more. Notice how you feel now.']];
+function paceText(){const per=60/prefs.pace,i=per*CONFIG.INHALE_SHARE;return 'About '+i.toFixed(1)+' seconds in, '+(per-i).toFixed(1)+' out';}
+function setPace(v){prefs.pace=Math.round(Math.min(CONFIG.PACE_MAX,Math.max(CONFIG.PACE_MIN,v))*2)/2;savePrefs();$('#paceLab').textContent=prefs.pace.toFixed(1)+' a minute';$('#paceInfo').textContent=paceText();}
+$('#slower').onclick=()=>{setPace(prefs.pace-.5);score.tick();};$('#faster').onclick=()=>{setPace(prefs.pace+.5);score.tick(true);};
+const sndUI=()=>{$('#sndBtn').textContent=prefs.sound?'Sound on':'Sound off';$('#sndBtn').setAttribute('aria-pressed',prefs.sound);
+  $('#binBtn').textContent=prefs.binaural?'Binaural on':'Binaural off';$('#binBtn').setAttribute('aria-pressed',prefs.binaural);
+  $('#binBtn').title='A gentle 7.83 Hz binaural layer under the score, for headphones. It may help some people relax.';};
+$('#sndBtn').onclick=()=>{prefs.sound=!prefs.sound;savePrefs();score.setOn(prefs.sound);if(prefs.sound){score.unlock();score.start();}sndUI();};
+$('#binBtn').onclick=()=>{prefs.binaural=!prefs.binaural;savePrefs();score.setBinaural(prefs.binaural);sndUI();if(prefs.binaural)caption('Binaural layer on. Use headphones. It may help some people relax.');};
+function caption(t){const c=$('#caption');c.classList.remove('on');setTimeout(()=>{c.textContent=t;c.classList.add('on');},400);clearTimeout(caption.h);caption.h=setTimeout(()=>c.classList.remove('on'),Math.max(5000,t.split(' ').length*420));}
+
+function startBreathe(){show('breathe');setPace(prefs.pace);sndUI();score.on=prefs.sound;score.binOn=prefs.binaural;
+  $('#pacer').hidden=true;$('#brfoot').style.visibility='hidden';
+  const m=$('#measure');m.hidden=false;$('#meter').hidden=true;$('#mStart').hidden=false;$('#mSkip').textContent='Skip';
+  $('#mH').textContent='Check your heart first?';
+  $('#mBody').textContent='Rest a fingertip gently over the back camera and flash for '+CONFIG.MEASURE_SECONDS+' seconds. We compare it with the end of the session. It is a camera estimate, not a medical reading.';
+  if(!PPG.supported()){m.hidden=true;beginBreath();return;}
+  $('#mStart').onclick=()=>measure('before');$('#mSkip').onclick=()=>{if(ppgAbort)ppgAbort.abort();m.hidden=true;Store.track('ppg_skip',{when:'before'});beginBreath();};}
+function drawWave(w){const c=$('#mWave');if(!c||!w||w.length<4)return;const x=c.getContext('2d');const W=c.width,H=c.height;x.clearRect(0,0,W,H);
+  const n=w.length,sm=w.map((v,i)=>{let a=0,k=0;for(let j=Math.max(0,i-15);j<=Math.min(n-1,i+15);j++){a+=w[j];k++;}return v-a/k;});
+  const mx=Math.max(.5,...sm.map(Math.abs));x.strokeStyle='#9FD9C8';x.lineWidth=2;x.beginPath();sm.forEach((v,i)=>{const px=i/(n-1)*W,py=H/2-v/mx*(H/2-4);i?x.lineTo(px,py):x.moveTo(px,py);});x.stroke();}
+async function measure(when){const m=$('#measure');$('#meter').hidden=false;$('#mStart').hidden=true;$('#mStatus').textContent='Starting the camera';$('#mRing').textContent='';
+  ppgAbort=new AbortController();
+  const r=await PPG.measure(CONFIG.MEASURE_SECONDS,s=>{const ring=$('#mRing');ring.classList.toggle('ok',s.covered);
+    $('#mStatus').textContent=!s.covered?(s.progress>0?'Keep your fingertip still over the camera':'Cover the camera and flash with a fingertip'):s.progress<1?'Hold still. '+Math.ceil(CONFIG.MEASURE_SECONDS*(1-s.progress))+' seconds':'Done';
+    ring.textContent=s.bpm||'';drawWave(s.wave);
+    if(!s.torch&&!s.covered)$('#mStatus').textContent=(s.progress>0?'Keep your fingertip still. ':'')+'This phone does not let the app turn on the flash, so face a bright lamp or window and rest your fingertip lightly over the back camera.';},ppgAbort.signal);
+  ppgAbort=null;if(r===null)return;
+  if(r.hr)Sky.setPulse(r.hr);const k=when==='before'?{hrBefore:r.hr,hrvBefore:r.rmssd}:{hrAfter:r.hr,hrvAfter:r.rmssd};
+  if(r.error){Store.track('ppg_fail',{when,reason:r.error});
+    $('#mStatus').textContent=r.error==='denied'?'Camera permission was not given. That is fine.':r.error==='unavailable'?'No camera is available here. That is fine.':'The reading was not clear enough this time.';
+    $('#mStart').hidden=false;$('#mStart').textContent='Try again';$('#mSkip').textContent='Continue without it';return;}
+  Store.update(session.id,k);Store.track('ppg_ok',{when,quality:r.quality});
+  if(when==='before'){m.hidden=true;beginBreath();}else{m.hidden=true;finishBreath();}}
+
+function beginBreath(){$('#pacer').hidden=false;$('#brfoot').style.visibility='visible';score.start();B.on=true;B.t=0;B.last=performance.now();B.phase='';B.capI=0;
+  try{navigator.wakeLock&&navigator.wakeLock.request('screen').then(l=>{B.lock=l;}).catch(()=>{});}catch(e){}
+  cancelAnimationFrame(B.raf);B.raf=requestAnimationFrame(breathLoop);}
+function breathLoop(ms){if(!B.on)return;const now=performance.now(),dt=Math.min(.1,(now-B.last)/1000);B.last=now;if(!document.hidden)B.t+=dt;
+  const per=60/prefs.pace,ins=per*CONFIG.INHALE_SHARE;
+  /* the phase clock restarts on each breath so changing pace never jumps */
+  if(B.phase===''){B.phase='in';B.phaseStart=B.t;B.per=per;onPhase('in',ins);}
+  const pt=B.t-B.phaseStart,curIns=B.per*CONFIG.INHALE_SHARE,curOut=B.per-curIns;
+  let v;
+  if(B.phase==='in'){const x=Math.min(1,pt/curIns);v=-Math.cos(Math.PI*x);if(pt>=curIns){B.phase='out';B.phaseStart=B.t;onPhase('out',curOut);}}
+  else{const x=Math.min(1,pt/curOut);v=Math.cos(Math.PI*x);if(pt>=curOut){B.phase='in';B.phaseStart=B.t;B.per=60/prefs.pace;onPhase('in',B.per*CONFIG.INHALE_SHARE);}}
+  Sky.setBreath(v);
+  const left=Math.max(0,CONFIG.BREATHE_SECONDS-B.t);$('#timeLeft').textContent=Math.floor(left/60)+':'+String(Math.floor(left%60)).padStart(2,'0');
+  $('#progBar').style.width=(100*B.t/CONFIG.BREATHE_SECONDS).toFixed(2)+'%';
+  if(B.capI<CAPS.length&&B.t>=CAPS[B.capI][0]){caption(CAPS[B.capI][1]);B.capI++;}
+  if(B.t>=CONFIG.BREATHE_SECONDS&&B.phase==='out'&&B.t-B.phaseStart>.5){stopBreath(true);return;}
+  B.raf=requestAnimationFrame(breathLoop);}
+function onPhase(k,dur){const c=$('#brH');c.classList.add('fade');setTimeout(()=>{c.textContent=k==='in'?'Breathe in':'Breathe out';c.classList.remove('fade');},260);
+  score.phase(k,dur);try{navigator.vibrate&&matchMedia('(pointer:coarse)').matches&&navigator.vibrate(k==='in'?12:6);}catch(e){}}
+function stopBreath(complete){if(!B.on)return;B.on=false;cancelAnimationFrame(B.raf);Sky.setBreath(0);try{B.lock&&B.lock.release();}catch(e){}
+  if(!session)return;Store.update(session.id,{breathSec:Math.round(B.t),pace:prefs.pace});Store.track('breathe_done',{sec:Math.round(B.t),complete,pace:prefs.pace});
+  if(!complete&&document.body.dataset.screen!=='breathe')return;
+  score.chime();
+  const s=Store.today();if(s&&s.hrBefore&&PPG.supported()){$('#pacer').hidden=true;$('#brfoot').style.visibility='hidden';const m=$('#measure');m.hidden=false;$('#meter').hidden=true;
+    $('#mH').textContent='Check your heart again?';$('#mBody').textContent='Same as before: a fingertip over the back camera and flash for '+CONFIG.MEASURE_SECONDS+' seconds.';
+    $('#mStart').hidden=false;$('#mStart').textContent='Measure';$('#mSkip').textContent='Skip';$('#mStart').onclick=()=>measure('after');$('#mSkip').onclick=()=>{if(ppgAbort)ppgAbort.abort();m.hidden=true;finishBreath();};}
+  else finishBreath();}
+$('#brDone').onclick=()=>stopBreath(true);
+function finishBreath(){score.rest();const s=Store.today();const box=$('#hrRes');box.textContent='';
+  if(s&&s.hrBefore&&s.hrAfter){box.hidden=false;
+    box.append(el('p','small mute','Heart rate'),el('p','v',s.hrBefore+' to '+s.hrAfter+' bpm'));
+    if(s.hrvBefore&&s.hrvAfter)box.append(el('p','small mute','Heart rate variability (RMSSD)'),el('p','v',s.hrvBefore+' to '+s.hrvAfter+' ms'));
+    box.append(el('p','fine','A camera estimate for your own interest, not a medical reading. Higher variability after slow breathing is common, but it varies day to day.'));}
+  else box.hidden=true;
+  $('#afH').textContent=Guide.afterBreath(s);show('after');}
+$('#toKnow').onclick=()=>{score.tick();show('know');};
+
+/* ---------- know ---------- */
+RENDER.know=()=>{const p=Store.profile||{};const prof=(KNOW&&KNOW.professions[p.profession])?p.profession:'any';const box=$('#items');box.textContent='';
+  if(!KNOW){box.append(el('p','body','The brief could not load. Check your connection and try again.'));return;}
+  const P=KNOW.professions[prof];$('#knKick').textContent=P.label+' · '+new Date().toLocaleDateString('en-AU',{weekday:'long',day:'numeric',month:'long'});
+  const means=[];
+  for(const it of P.items){const a=el('article','item');a.append(el('p','what',it.what));
+    const m=el('p','means');const b=el('b',null,'For your goal: ');const sp=el('span',null,it.means);m.append(b,sp);a.append(m);means.push(sp);
+    const s=el('p','src');const l=el('a',null,it.source);l.href=it.url;l.target='_blank';l.rel='noopener';l.onclick=()=>Store.track('source_open',{url:it.url});s.append(l,document.createTextNode(', '+it.date));a.append(s);box.append(a);}
+  const n=Store.sessions.length;const mv=KNOW.money[(n-1+KNOW.money.length)%KNOW.money.length];const mb=$('#money');mb.textContent='';
+  mb.append(el('p','lab','Money move, for learning'),el('p','body',mv.fact),el('p','body mute','A question to ask: '+mv.question),el('p','body mute','A habit: '+mv.habit));
+  const s=el('p','fine');const l=el('a',null,mv.source);l.href=mv.url;l.target='_blank';l.rel='noopener';s.append(document.createTextNode(mv.note+' Source: '),l,document.createTextNode(', '+mv.date+'.'));mb.append(s);
+  $('#knStatus').textContent=KNOW.status;
+  if(p.goal){means.forEach(sp=>sp.classList.add('pending'));Guide2.forGoal(p.goal,P.label,P.items).then(r=>{means.forEach((sp,i)=>{sp.classList.remove('pending');if(r)sp.textContent=r[i];});
+    if(r)$('#knStatus').textContent=KNOW.status+' The goal lines are written by the guide from each item; check the source before acting.';});}
+  if(session)Store.update(session.id,{knowRead:true,profession:prof});};
+$('#toDo').onclick=()=>{score.tick();show('do');};
+
+/* ---------- do ---------- */
+const INTENTS=['Steady','Focused','Kind','Brave','Patient'];
+RENDER.do=()=>{const p=Store.profile||{};const prof=(KNOW&&KNOW.professions[p.profession])?p.profession:'any';const P=KNOW?KNOW.professions[prof]:{items:[],actions:[],label:''};
+  const m=curMile();const mi=p.plan?p.plan.current:0;$('#doMile').textContent=m?'Milestone '+(mi+1)+': '+m.title:'';
+  let act=null,intent=null;const upd=()=>{$('#doSave').disabled=!((act||$('#actOwn').value.trim())&&intent);};
+  const fill=list=>{const box=$('#actChips');$('#doStatus').after($('#howBox'));box.textContent='';$('#howBox').hidden=true;if(!list.length)return;
+    const ranked=Learn.rank(list,Store.sessions,{mile:mi});
+    ranked.forEach(({s:x,p:pr},i)=>{const b=el('button','chip step');b.type='button';b.setAttribute('role','radio');b.setAttribute('aria-checked','false');
+      b.append(el('span','st',x.step));const meta=el('span','meta',(x.minutes||20)+' min · '+Math.round(pr*100)+(Learn.n<3?'% chance you finish (early guess)':'% chance you finish'));if(i===0&&list.length>1)meta.prepend(el('b',null,'Best fit today · '));b.append(meta);
+      b.onclick=()=>{box.querySelectorAll('.chip').forEach(c=>c.setAttribute('aria-checked','false'));b.setAttribute('aria-checked','true');act=x;$('#actOwn').value='';score.tick();b.after($('#howBox'));showHow($('#howBox'),x);upd();};box.append(b);});};
+  const history=Store.sessions.filter(x=>x.action&&x.day!==dayKey()).slice(-4);
+  let more=0;
+  async function suggest(feedback){act=null;upd();$('#doMore').disabled=true;$('#doStatus').textContent=feedback?'The guide is finding other steps…':'The guide is picking steps for today…';
+    if(!feedback)fill([]);
+    const r=m?await Guide2.steps(p.goal,P.label,m,P.items,history,feedback,Learn.brief(Store.sessions)+(Learn.returnOdds(Store.sessions)<.45?' They have missed a few days: keep every step to 10 minutes or less so coming back is easy.':'')):null;$('#doMore').disabled=false;
+    if(r&&r.crisis){$('#doStatus').textContent='';const a=el('a',null,'find someone to talk to right now');a.href=CONFIG.HELPLINE_URL;a.target='_blank';a.rel='noopener';$('#doStatus').append(document.createTextNode('It sounds like things are heavy. Please '),a,document.createTextNode('.'));return;}
+    if(r){fill(r.steps);$('#doStatus').textContent='Ranked by how likely you are to finish each one. Tap a step to see how to do it well.';}
+    else{fill(templateSteps(p.goal,mi,feedback?++more:0));$('#doStatus').textContent='Starter steps for this milestone, ranked for you. Tap one to see how to do it well. The guide could not be reached, so write your own below if none fit.';}}
+  suggest();
+  chipGroup($('#intChips'),INTENTS.map(i=>[i,i]),null,v=>{intent=v;upd();});
+  $('#doAsk').value='';$('#doMore').onclick=()=>{score.tick();suggest($('#doAsk').value.trim()||'Different options, smaller and more concrete.');};
+  $('#actOwn').value='';$('#actOwn').oninput=()=>{if($('#actOwn').value.trim()){act=null;$('#howBox').hidden=true;$$('#actChips .chip').forEach(c=>c.setAttribute('aria-checked','false'));}upd();};upd();
+  $('#doSave').onclick=()=>{const own=$('#actOwn').value.trim();const x=own?withHow(p.goal,own):act;const a=x.step;if(!session)session=Store.openToday();
+    Store.update(session.id,{action:a,how:{done:x.done,how:x.how,tip:x.tip,minutes:x.minutes},predicted:Math.round(Learn.predict(a,Store.sessions,{mile:mi,own:!!own})*100)/100,actionOwn:!!$('#actOwn').value.trim(),intention:intent,mile:mi,finishedAt:new Date().toISOString()});Store.track('action_set',{own:!!$('#actOwn').value.trim()});
+    score.chime();syncMem();Sky.welcome(Store.sessions.filter(x=>x.action).length-1);show('done');};};
+RENDER.done=()=>{remindCard($('#dnRemind'));const s=Store.today();$('#dnBody').textContent=Guide.closing(s);if(s&&s.how)showHow($('#dnHow'),{step:s.action,...s.how},'Your step, and how to do it well');else $('#dnHow').hidden=true;const st=stats();$('#dnStreak').textContent=st.streak>1?st.streak+' days in a row':'Day one. Come back tomorrow.';};
+$('#dnHome').onclick=()=>{score.stop();show('home');};
+
+/* ---------- week ---------- */
+function stats(){const S=Store.sessions.filter(s=>s.breathSec||s.action);const days=new Set(S.map(s=>s.day));
+  let streak=0;const d=new Date();if(!days.has(dayKey(d)))d.setDate(d.getDate()-1);while(days.has(dayKey(d))){streak++;d.setDate(d.getDate()-1);}
+  const since=new Date();since.setDate(since.getDate()-6);const wk=S.filter(s=>s.day>=dayKey(since));
+  const acts=wk.filter(s=>s.action),done=acts.filter(s=>s.outcome==='done').length,partly=acts.filter(s=>s.outcome==='partly').length;
+  const hrv=S.filter(s=>s.hrvBefore&&s.hrvAfter).slice(-14).map(s=>({day:s.day,d:s.hrvAfter-s.hrvBefore,a:s.hrvAfter}));
+  return {streak,total:S.length,wk,acts:acts.length,done,partly,breathMin:Math.round(wk.reduce((a,s)=>a+(s.breathSec||0),0)/60),hrv,days};}
+RENDER.week=()=>{const s=stats();const ol=$('#days');ol.textContent='';
+  for(let i=6;i>=0;i--){const d=new Date();d.setDate(d.getDate()-i);const k=dayKey(d);const ses=Store.sessions.find(x=>x.day===k);const li=el('li');
+    const dot=el('span','dot'+(ses&&ses.action?' on':ses&&ses.breathSec?' half':''));li.append(el('span',null,d.toLocaleDateString('en-AU',{weekday:'narrow'})),dot);
+    li.setAttribute('aria-label',d.toLocaleDateString('en-AU',{weekday:'long'})+': '+(ses&&ses.action?'full session':ses&&ses.breathSec?'breathed':'no session'));ol.append(li);}
+  const dl=$('#stats');dl.textContent='';const add=(k,v)=>{const d=el('div');d.append(el('dt',null,k),el('dd',null,v));dl.append(d);};
+  add('Streak',s.streak+(s.streak===1?' day':' days'));add('Sessions this week',String(s.wk.length));add('Minutes breathing',String(s.breathMin));
+  add('Actions done',s.acts?s.done+' of '+s.acts+(s.partly?', '+s.partly+' partly':''):'None yet');
+  {const L=$('#learned');L.textContent='';const ins=Learn.insights(Store.sessions);const ro=Learn.returnOdds(Store.sessions);
+    L.append(el('h2','h3','What the app has learned about you'));
+    if(ins.n<3)L.append(el('p','body',ins.n?'It has '+ins.n+(ins.n===1?' answered step':' answered steps')+' so far. After about a week of Done, Partly or Not yet answers it starts to see your patterns.':'Answer how yesterday’s step went each morning, and it learns which kinds of steps you finish.'));
+    else{(ins.lines.length?ins.lines:['No strong pattern yet. Keep answering and it sharpens.']).forEach(t=>L.append(el('p','body',t)));
+      const ul=el('ul','bars');ins.rows.forEach(r=>{const li=el('li');li.append(el('span',null,r.label));const bar=el('span','bar');const i=el('i');i.style.width=Math.round(r.rate*100)+'%';bar.append(i);li.append(bar,el('span','small mute',Math.round(r.rate*100)+'%'));ul.append(li);});L.append(ul);}
+    L.append(el('p','small mute',ro<.45?'Your rhythm has slipped. Tomorrow the app will offer smaller steps to make coming back easy.':'Odds you are back tomorrow, from your rhythm: '+Math.round(ro*100)+' percent.'));
+    L.append(el('p','fine','Learned on this device only, from your own answers. Nothing is sent anywhere.'));}
+  const f=$('#trend');f.textContent='';
+  if(s.hrv.length>=2){const W=300,H=80,ys=s.hrv.map(x=>x.d),mn=Math.min(0,...ys),mx=Math.max(1,...ys);const pts=s.hrv.map((x,i)=>[i/(s.hrv.length-1)*W,H-8-(x.d-mn)/(mx-mn)*(H-16)]);
+    const ns='http://www.w3.org/2000/svg';const svg=document.createElementNS(ns,'svg');svg.setAttribute('viewBox','0 0 '+W+' '+H);svg.setAttribute('preserveAspectRatio','none');svg.setAttribute('role','img');
+    const med=[...ys].sort((a,b)=>a-b)[ys.length>>1];svg.setAttribute('aria-label','HRV change per session, median '+med+' ms');
+    const z=document.createElementNS(ns,'line');const zy=H-8-(0-mn)/(mx-mn)*(H-16);z.setAttribute('x1',0);z.setAttribute('x2',W);z.setAttribute('y1',zy);z.setAttribute('y2',zy);z.setAttribute('stroke','rgba(238,233,225,.18)');svg.append(z);
+    const pl=document.createElementNS(ns,'polyline');pl.setAttribute('points',pts.map(p=>p.join(',')).join(' '));pl.setAttribute('fill','none');pl.setAttribute('stroke','#9FD9C8');pl.setAttribute('stroke-width','1.5');pl.setAttribute('vector-effect','non-scaling-stroke');svg.append(pl);
+    f.append(svg,el('figcaption',null,'Change in HRV across each session. Median change: '+(med>0?'+':'')+med+' ms.'));f.hidden=false;}
+  else{f.append(el('figcaption',null,'Measure your heart before and after two sessions to see your breathing trend here.'));}
+  $('#suggest').textContent=Guide.weeklySuggestion(s);};
+
+/* ---------- memory ---------- */
+const LAB={goal:'90-day goal',profession:'Field',moneyGoal:'Money focus',location:'Where you are',sessionLength:'Preferred session length'};
+RENDER.memory=()=>{const p=Store.profile||{};const dl=$('#memProfile');dl.textContent='';
+  for(const k of Object.keys(LAB)){if(p[k]==null)continue;const row=el('div');const kk=el('div','k');let v=p[k];if(k==='profession')v=(PROFS.find(x=>x[0]===v)||[,v])[1];if(k==='sessionLength')v=v+' minutes';
+    kk.append(el('dt',null,LAB[k]),el('dd',null,String(v)));const b=el('button','link','Forget');b.onclick=()=>{Store.forgetProfileField(k);RENDER.memory();};row.append(kk,b);dl.append(row);}
+  if(p.plan){const row=el('div');const kk=el('div','k');kk.append(el('dt',null,'Plan'),el('dd',null,p.plan.milestones.map((m,i)=>(i+1)+'. '+m.title+(m.done?' (reached)':'')).join('  ')));
+    const b=el('button','link','Edit');b.onclick=()=>show('plan');row.append(kk,b);dl.append(row);}
+  if(!dl.children.length)dl.append(el('p','fine','Nothing about you yet.'));
+  const ul=$('#memSessions');ul.textContent='';
+  for(const s of [...Store.sessions].reverse()){const li=el('li');const k=el('div','k');
+    k.append(el('span','small mute',new Date(s.day+'T12:00').toLocaleDateString('en-AU',{weekday:'short',day:'numeric',month:'short'})+(s.breathSec?' · breathed '+Math.round(s.breathSec/60)+' min':'')+(s.hrBefore&&s.hrAfter?' · HR '+s.hrBefore+' to '+s.hrAfter:'')));
+    if(s.action)k.append(el('span',null,s.action+(s.intention?' · '+s.intention:'')+(s.outcome?' · '+({done:'done',partly:'partly',not:'not yet'})[s.outcome]:'')));
+    const b=el('button','link','Delete');b.onclick=()=>{Store.removeSession(s.id);syncMem();RENDER.memory();};li.append(k,b);ul.append(li);}
+  if(!ul.children.length)ul.append(el('li','fine','No sessions yet.'));};
+$('#memExport').onclick=()=>{const a=el('a');a.href=URL.createObjectURL(new Blob([Store.exportJSON()],{type:'application/json'}));a.download='breathing-room-memory.json';document.body.append(a);a.click();a.remove();};
+$('#memWipe').onclick=()=>{const b=$('#memWipe');if(b.dataset.confirm){Store.wipe();Sky.setMemories([]);try{localStorage.removeItem('br.prefs');}catch(e){}b.textContent='Delete everything';delete b.dataset.confirm;show('setup');return;}
+  b.dataset.confirm='1';b.textContent='Tap again to delete everything';setTimeout(()=>{delete b.dataset.confirm;b.textContent='Delete everything';},4000);};
+
+
+/* ---------- start ---------- */
+if('serviceWorker' in navigator&&location.protocol!=='file:'&&!location.hostname.endsWith('claudeusercontent.com'))navigator.serviceWorker.register('sw.js').catch(()=>{});
+const qs=new URLSearchParams(location.search);
+if(qs.has('demo')){Guide.seedDemo(Store);Learn.train(Store.sessions);}
+/* plans made before goal-matched help (v0.1.3) are redrafted once, and a product goal gets the creator brief */
+{const p=Store.profile;if(p&&p.goal&&p.plan&&!p.planVer){Store.setProfile({planVer:2,plan:null,...(goalKind(p.goal)==='product'?{profession:'creator'}:{})});}}
+show(Store.profile&&Store.profile.goal?(Store.profile.plan?'home':'plan'):'setup');
+Store.track('open',{day:dayKey(),returning:Store.sessions.length>0});

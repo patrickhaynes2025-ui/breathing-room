@@ -1,0 +1,19 @@
+/* One place for everything that changes between environments. */
+export const CONFIG = {
+  /* The guide's model. Upgrading is this one line. Used by the server route (see ../server/), never called from the browser. */
+  GUIDE_MODEL: 'claude-opus-5-5',
+  /* Breath pacing, breaths per minute. Resonance breathing is usually near 5.5 to 6. */
+  PACE_DEFAULT: 5.5, PACE_MIN: 4.5, PACE_MAX: 6.5,
+  /* Share of each breath spent breathing in. A guess: 4 parts in, 6 parts out, a common resonance pattern. */
+  INHALE_SHARE: 0.4,
+  BREATHE_SECONDS: 180,
+  MEASURE_SECONDS: 30,
+  /* Backend. Empty in v0.1: memory lives on this device only. */
+  SUPABASE_URL: '', SUPABASE_ANON_KEY: '',
+  HELPLINE_URL: 'https://findahelpline.com',
+  /* Where reminders link back to. Empty: the page's own address. Set this to the live URL once deployed. */
+  APP_URL: '',
+  PREVIEW_URL: 'https://claude.ai/artifact/Vg9siHZYCaKieeoktATnHw',
+  /* Server route for the guide on the live site (Vercel function in ../api/guide.js). */
+  GUIDE_ROUTE: '/api/guide'
+};

@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#04080B">
+<meta name="description" content="Breathing Room: a ten minute morning ritual. Breathe with a living nebula, learn three things that changed in your field, and choose one good move.">
+<title>Breathing Room</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter+Tight:wght@400;500&display=swap">
+<link rel="stylesheet" href="app.css">
+</head>
+<body data-screen="home">
+<canvas id="sky" aria-hidden="true"></canvas>
+<div class="veil" aria-hidden="true"></div>
+
+<header class="bar">
+  <button class="mark" id="homeBtn" aria-label="Breathing Room, home">Breathing Room</button>
+  <ol class="steps" id="steps" aria-label="Today's session">
+    <li data-s="breathe">Breathe</li><li data-s="know">Know</li><li data-s="do">Do</li>
+  </ol>
+  <nav class="util" id="util">
+    <button class="link" data-go="week">Your week</button>
+    <button class="link" data-go="memory">Memory</button>
+  </nav>
+</header>
+
+<main>
+<!-- first visit -->
+<section class="screen scroll" id="setup" aria-labelledby="setupH" hidden>
+  <div class="col">
+    <p class="kicker">Breathing Room is ten minutes each morning that move one goal forward.</p>
+    <h1 class="h" id="setupH">What do you want to be true in 90 days?</h1>
+    <label class="field"><span>Your goal, in your own words</span><textarea id="goal" rows="2" maxlength="160" placeholder="For example: get promoted to team lead"></textarea></label>
+    <div class="chips" id="goalEx" aria-label="Examples"></div>
+    <fieldset><legend>Your field, so the news fits you</legend><div class="chips" id="profChips"></div></fieldset>
+    <button class="primary" id="setupSave" disabled>Make my plan</button>
+    <p class="fine">In this preview what you enter stays in this browser. You can see and delete it any time under Memory. Education only, not medical or financial advice. <a href="https://findahelpline.com" target="_blank" rel="noopener">Need to talk to someone? Find a helpline</a></p>
+  </div>
+</section>
+
+<!-- the plan, made together -->
+<section class="screen scroll" id="plan" aria-labelledby="planH" hidden>
+  <div class="col">
+    <p class="kicker" id="planGoal"></p>
+    <h1 class="h" id="planH">Your plan</h1>
+    <p class="body mute" id="planLede">Three milestones, about a month each. Each morning you take one small step on the current one.</p>
+    <ol class="miles" id="miles"></ol>
+    <p class="small mute" id="planStatus" aria-live="polite"></p>
+    <label class="field"><span>Want it different? Tell the guide</span><input id="planAsk" maxlength="200" placeholder="For example: make the first milestone smaller"></label>
+    <div class="row left"><button class="pill" id="planRevise">Revise the plan</button></div>
+    <button class="primary" id="planOk" disabled>This is my plan</button>
+  </div>
+</section>
+
+<!-- home -->
+<section class="screen scroll" id="home" aria-labelledby="homeH">
+  <div class="col center">
+    <p class="kicker" id="hello">Good morning</p>
+    <p class="small mute">Your 90-day goal</p>
+    <h1 class="h hero" id="homeH">Ten minutes to breathe, see clearly, and choose one good move.</h1>
+    <ol class="track" id="track" aria-label="Your plan"></ol>
+    <div class="follow glass" id="follow" hidden>
+      <p class="small mute">Yesterday’s step</p>
+      <p class="body" id="followAct"></p>
+      <div class="row" role="group" aria-label="How did it go?">
+        <button class="pill" data-out="done">Done</button><button class="pill" data-out="partly">Partly</button><button class="pill" data-out="not">Not yet</button>
+      </div>
+    </div>
+    <p class="body thanks" id="followThanks" hidden></p>
+    <section class="remind glass" id="homeRemind" hidden>
+      <h2 class="h3">Make tomorrow automatic</h2>
+      <p class="body">People who keep a habit tie it to a fixed time. Pick yours and add a daily ten minute event to your calendar.</p>
+      <label class="field inline"><span>Each morning at</span><input type="time" class="rTime" value="07:30"></label>
+      <div class="row left"><a class="pill rG" target="_blank" rel="noopener">Add to Google Calendar</a><a class="pill rI" download="breathing-room.ics">Apple or Outlook</a></div>
+      <p class="small mute rDone" hidden>Added. See you tomorrow morning.</p>
+    </section>
+    <button class="primary" id="beginBtn">Take today's step</button>
+    <details class="how" id="how">
+      <summary>How the ten minutes work</summary>
+      <dl>
+        <div><dt>Breathe, 3 min</dt><dd>Slow breathing settles your body so you can think clearly.</dd></div>
+        <div><dt>Know, 3 min</dt><dd>Three real changes in your field, each with what it means for your goal.</dd></div>
+        <div><dt>Do, 2 min</dt><dd>Pick one small step on your current milestone. Tomorrow I ask how it went.</dd></div>
+      </dl>
+    </details>
+    <p class="small mute" id="streak"></p>
+  </div>
+</section>
+
+<!-- breathe -->
+<section class="screen" id="breathe" aria-labelledby="brH" hidden>
+  <div class="measure glass" id="measure" hidden>
+    <h2 class="h2" id="mH">Check your heart first?</h2>
+    <p class="body" id="mBody">Rest a fingertip gently over the back camera and flash for 30 seconds. We compare it with the end of the session. It is a camera estimate, not a medical reading.</p>
+    <div class="meter" id="meter" hidden><div class="ring" id="mRing"></div><canvas id="mWave" width="240" height="48" aria-hidden="true"></canvas><p class="small" id="mStatus">Cover the camera</p></div>
+    <div class="row"><button class="primary" id="mStart">Measure</button><button class="pill" id="mSkip">Skip</button></div>
+  </div>
+  <div class="pacer" id="pacer">
+    <h1 class="cue" id="brH" aria-live="polite">Breathe in</h1>
+    <p class="small mute" id="paceInfo"></p>
+  </div>
+  <div class="brfoot" id="brfoot">
+    <p class="caption" id="caption" aria-live="polite"></p>
+    <div class="prog" aria-hidden="true"><i id="progBar"></i></div>
+    <div class="row between">
+      <div class="row tight" role="group" aria-label="Breathing pace">
+        <button class="pill sq" id="slower" aria-label="Slower">−</button>
+        <span class="small" id="paceLab">5.5 a minute</span>
+        <button class="pill sq" id="faster" aria-label="Faster">+</button>
+      </div>
+      <div class="row tight">
+        <button class="pill" id="sndBtn" aria-pressed="true">Sound on</button>
+        <button class="pill" id="binBtn" aria-pressed="false">Binaural off</button>
+        <span class="small mute" id="timeLeft">3:00</span>
+        <button class="link" id="brDone">Finish</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- after breathing -->
+<section class="screen" id="after" aria-labelledby="afH" hidden>
+  <div class="col center">
+    <h1 class="h" id="afH">Nicely done.</h1>
+    <div class="hrres glass" id="hrRes" hidden></div>
+    <button class="primary" id="toKnow">See what changed today</button>
+  </div>
+</section>
+
+<!-- know -->
+<section class="screen scroll" id="know" aria-labelledby="knH" hidden>
+  <div class="col">
+    <p class="kicker" id="knKick"></p>
+    <h1 class="h" id="knH">What changed, and what it means for your goal</h1>
+    <div id="items"></div>
+    <article class="money glass" id="money"></article>
+    <p class="fine" id="knStatus"></p>
+    <button class="primary" id="toDo">Choose one move</button>
+  </div>
+</section>
+
+<!-- do -->
+<section class="screen scroll" id="do" aria-labelledby="doH" hidden>
+  <div class="col">
+    <p class="kicker" id="doMile"></p>
+    <h1 class="h" id="doH">Today’s step toward your goal</h1>
+    <div class="chips stack" id="actChips" role="radiogroup" aria-label="Today's step"></div>
+    <p class="small mute" id="doStatus" aria-live="polite"></p>
+    <section class="howbox glass" id="howBox" aria-live="polite" hidden></section>
+    <label class="field"><span>Not quite right? Tell the guide what you’d rather do</span><input id="doAsk" maxlength="200" placeholder="For example: something I can do from my phone"></label>
+    <div class="row left"><button class="pill" id="doMore">Suggest other steps</button></div>
+    <label class="field"><span>Or write your own step</span><input id="actOwn" maxlength="120" placeholder="One small, doable thing"></label>
+    <fieldset><legend>How do you want to show up today?</legend><div class="chips" id="intChips" role="radiogroup" aria-label="Today's intention"></div></fieldset>
+    <button class="primary" id="doSave" disabled>Save today's step</button>
+  </div>
+</section>
+
+<!-- done -->
+<section class="screen scroll" id="done" aria-labelledby="dnH" hidden>
+  <div class="col center">
+    <h1 class="h hero" id="dnH">See you tomorrow.</h1>
+    <p class="body" id="dnBody"></p>
+    <section class="howbox glass" id="dnHow" hidden></section>
+    <p class="small mute" id="dnStreak"></p>
+    <section class="remind glass" id="dnRemind" hidden>
+      <h2 class="h3">Make tomorrow automatic</h2>
+      <p class="body">People who keep a habit tie it to a fixed time. Pick yours and add a daily ten minute event to your calendar.</p>
+      <label class="field inline"><span>Each morning at</span><input type="time" class="rTime" value="07:30"></label>
+      <div class="row left"><a class="pill rG" target="_blank" rel="noopener">Add to Google Calendar</a><a class="pill rI" download="breathing-room.ics">Apple or Outlook</a></div>
+      <p class="small mute rDone" hidden>Added. See you tomorrow morning.</p>
+    </section>
+    <button class="pill" id="dnHome">Back to your nebula</button>
+  </div>
+</section>
+
+<!-- week -->
+<section class="screen scroll" id="week" aria-labelledby="wkH" hidden>
+  <div class="col">
+    <h1 class="h" id="wkH">Your week</h1>
+    <ol class="days" id="days" aria-label="Sessions in the last seven days"></ol>
+    <dl class="stats" id="stats"></dl>
+    <section class="learned glass" id="learned"></section>
+    <figure class="trend glass" id="trend"></figure>
+    <p class="body suggest" id="suggest"></p>
+    <button class="pill" data-go="home">Back</button>
+  </div>
+</section>
+
+<!-- memory -->
+<section class="screen scroll" id="memory" aria-labelledby="meH" hidden>
+  <div class="col">
+    <h1 class="h" id="meH">What Breathing Room remembers</h1>
+    <p class="body mute">The guide uses this to shape your plan, your brief and your daily step. In this preview it is stored only in this browser.</p>
+    <dl class="mem" id="memProfile"></dl>
+    <h2 class="h2">Your sessions</h2>
+    <ul class="mem list" id="memSessions"></ul>
+    <div class="row"><button class="pill" id="memExport">Download my data</button><button class="pill warn" id="memWipe">Delete everything</button></div>
+    <button class="pill" data-go="home">Back</button>
+  </div>
+</section>
+</main>
+
+<footer class="foot" id="foot">
+  <span id="windNote">Drag to look around. Tap to light the gas.</span>
+  <span>Education only. Not medical or financial advice.</span>
+  <a href="https://findahelpline.com" target="_blank" rel="noopener">Need to talk to someone? Find a helpline</a>
+</footer>
+<noscript><p class="col">Breathing Room needs JavaScript.</p></noscript>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

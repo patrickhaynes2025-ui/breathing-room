@@ -1,0 +1,181 @@
+{
+ "edition": "2026-11-28",
+ "status": "Sample brief, hand curated on 27 November 2026 for v0.1. Not yet the live Atlas pipeline.",
+ "professions": {
+  "creator": {
+   "label": "Creators and online business",
+   "items": [
+    {
+     "what": "Etsy charges $0.20 to list each item and a 6.5 percent transaction fee on each sale, per its fee policy updated 5 October 2026. Offsite Ads can add 12 or 15 percent on sales they bring in.",
+     "means": "Marketplaces bring buyers but take a cut. Price with the fees in, and compare against selling direct.",
+     "source": "Etsy fees and payments policy",
+     "date": "Updated 5 Oct 2026",
+     "url": "https://www.etsy.com/legal/fees/"
+    },
+    {
+     "what": "Gumroad takes 10 percent plus 50 cents on sales through your own profile or links, and 30 percent when a new buyer finds you through its Discover marketplace.",
+     "means": "Bringing your own audience keeps far more of each sale than relying on a platform to find buyers for you.",
+     "source": "Gumroad pricing",
+     "date": "Checked 28 Nov 2026",
+     "url": "https://gumroad.com/pricing"
+    },
+    {
+     "what": "The IRS says payment platforms must send a Form 1099-K when your payments for goods or services exceed $20,000 in more than 200 transactions, and you may get one below that.",
+     "means": "Income from a digital product is taxable whether or not a form arrives. Keep simple records from your first sale.",
+     "source": "IRS, Understanding your Form 1099-K",
+     "date": "Updated 17 Nov 2026",
+     "url": "https://www.irs.gov/businesses/understanding-your-form-1099-k"
+    }
+   ],
+   "actions": [
+    "Write one sentence: who the product is for and the problem it solves",
+    "Ask three people in your audience what they would pay to have solved",
+    "Sketch the outline of a first version you could finish in two weeks"
+   ]
+  },
+  "real-estate": {
+   "label": "Real estate",
+   "items": [
+    {
+     "what": "More agents say their listing pipelines are thinner than a year ago: 45 percent in October, up from 32 percent in September.",
+     "means": "Sellers are holding on to low-rate mortgages, so your next listing is more likely to come from a past client than from a cold lead.",
+     "source": "Inman, Client Pipeline Tracker",
+     "date": "2 Nov 2026",
+     "url": "https://www.inman.com/2026/11/02/client-pipeline-tracker-october-2026/"
+    },
+    {
+     "what": "A large national brokerage grew Q3 revenue 6 percent to $1.4 billion but told investors to expect a difficult market into 2027, with mortgage rates above 7.3 percent.",
+     "means": "Big firms are planning for a slow year. It is a fair moment to plan your own costs for a quieter first half.",
+     "source": "RISMedia",
+     "date": "6 Nov 2026",
+     "url": "https://www.rismedia.com/2026/11/06/agnt-posts-6-revenue-growth-q3-expects-difficult-market-2027/"
+    },
+    {
+     "what": "The 2027 Swanepoel Trends Report notes first-time buyers were a record-low 21 percent of purchases in 2025, with a record median age of 40 (NAR figures).",
+     "means": "Your first-time buyers are older and more cautious. Plain explanations of financing may matter more to them than listings.",
+     "source": "T3 Sixty press release via PR Newswire",
+     "date": "17 Nov 2026",
+     "url": "https://www.webull.com/news/15939485455937536"
+    }
+   ],
+   "actions": [
+    "Message three past clients just to check in",
+    "Write down your fixed costs for the first half of 2027",
+    "Draft a one-paragraph explainer on how rate buydowns work"
+   ]
+  },
+  "software": {
+   "label": "Software and product",
+   "items": [
+    {
+     "what": "Robert Half data cited by Business Insider: about 84 percent of tech job postings required office time in fall 2026, up from 63 percent in early 2024.",
+     "means": "If you are looking, expect fewer fully remote roles. If you are staying, being visible in person counts for more.",
+     "source": "Business Insider (Japan edition)",
+     "date": "18 Nov 2026",
+     "url": "https://www.businessinsider.jp/article/2611-ai-engineering-jobs-changing-more-meetings-office-time-social-skills/"
+    },
+    {
+     "what": "The same report cites CompTIA: communication skills now appear in nearly 60 percent of software engineer postings, up from 47 percent in early 2020.",
+     "means": "As AI writes more code, explaining trade-offs to people is becoming part of the job description.",
+     "source": "Business Insider (Japan edition)",
+     "date": "18 Nov 2026",
+     "url": "https://www.businessinsider.jp/article/2611-ai-engineering-jobs-changing-more-meetings-office-time-social-skills/"
+    },
+    {
+     "what": "SignalFire data cited by Built In: software engineering made up 55 percent of hiring at major US tech companies, up from 46 percent in 2019.",
+     "means": "Demand for engineers has held up. The bar has moved toward judgement and system design rather than raw output.",
+     "source": "Built In (contributor opinion)",
+     "date": "7 Oct 2026",
+     "url": "https://builtin.com/articles/senior-hiring-software-engineering"
+    }
+   ],
+   "actions": [
+    "Write a five-line note explaining one technical trade-off you made this month",
+    "Book one in-person coffee with a colleague outside your team",
+    "List two parts of your work AI does not do well yet"
+   ]
+  },
+  "marketing": {
+   "label": "Marketing and creative",
+   "items": [
+    {
+     "what": "IAB figures cited by Marketing Week: 30 percent of ads and online videos in 2025 were built or enhanced with generative AI, up from 22 percent in 2024, with 39 percent expected in 2026.",
+     "means": "AI-assisted production is becoming normal. What sets your work apart is the idea and the judgement, not the tool.",
+     "source": "Marketing Week",
+     "date": "2026",
+     "url": "https://www.marketingweek.com/ai-smes-tv-advertising/"
+    },
+    {
+     "what": "A Sunup survey cited by eMarketer: 91 percent of senior US agency leaders expect AI to reduce headcount, and 57 percent have slowed or paused entry-level hiring.",
+     "means": "Junior roles are getting scarcer. If you manage people, think about how newer colleagues will still learn the craft.",
+     "source": "eMarketer",
+     "date": "2026",
+     "url": "https://www.emarketer.com/content/ai-driven-creative-tools-expand-fast-challenging-traditional-agency-model"
+    },
+    {
+     "what": "A new AI agent for creator partnerships entered private beta on 16 November, with public release planned for Q1 2027. Its reach figures are the vendor's own claims.",
+     "means": "Before scaling creator work with AI, check that your creator contracts cover AI modification rights.",
+     "source": "The Agile Brand Guide",
+     "date": "16 Nov 2026",
+     "url": "https://agilebrandguide.com/yesterdays-marketing-technology-ai-news-november-16-2026/"
+    }
+   ],
+   "actions": [
+    "Check one creator or freelancer contract for AI usage terms",
+    "Write down the one idea in your current campaign that only a person could have had",
+    "Share one craft tip with a junior colleague"
+   ]
+  },
+  "any": {
+   "label": "Another field",
+   "items": [
+    {
+     "what": "In NACE's Job Outlook 2026 survey, 61 percent of employers said they are not replacing entry-level jobs with AI; 41 percent are discussing or planning to augment them within five years.",
+     "means": "Most employers are adding AI to jobs rather than removing them. Learning to work alongside it is the practical skill.",
+     "source": "IEEE Spectrum",
+     "date": "Dec 2025, updated Oct 2026",
+     "url": "https://spectrum.ieee.org/ai-effect-entry-level-jobs"
+    },
+    {
+     "what": "Communication skills appear in nearly 60 percent of software engineer postings, up from 47 percent in early 2020 (CompTIA, via Business Insider).",
+     "means": "Even in the most technical jobs, explaining your thinking to people is rising in value.",
+     "source": "Business Insider (Japan edition)",
+     "date": "18 Nov 2026",
+     "url": "https://www.businessinsider.jp/article/2611-ai-engineering-jobs-changing-more-meetings-office-time-social-skills/"
+    },
+    {
+     "what": "General Assembly found 95 percent of HR professionals say it is harder than three years ago to find candidates with both technical and soft skills.",
+     "means": "Pairing one practical tool skill with clear communication is a combination employers say is hard to find.",
+     "source": "LeadDev",
+     "date": "8 Dec 2025",
+     "url": "https://leaddev.com/hiring/the-great-engineer-hiring-paradox"
+    }
+   ],
+   "actions": [
+    "Spend ten minutes trying one AI tool on a real task from your week",
+    "Write down one skill you want to be known for in a year",
+    "Ask your manager what good looks like in your role next year"
+   ]
+  }
+ },
+ "money": [
+  {
+   "fact": "For 2027 the IRS raised the 401(k), 403(b) and most 457 contribution limit to $25,500, up from $24,500. The IRA limit stays at $7,500.",
+   "question": "Ask your payroll or plan provider: what percentage am I contributing now, and does my employer match any of it?",
+   "habit": "Look at your contribution rate once a year, the week limits are announced.",
+   "note": "US rules. General education, not personal advice.",
+   "source": "PLANSPONSOR",
+   "date": "12 Nov 2026",
+   "url": "https://www.plansponsor.com/irs-raises-401k-contribution-limit-to-25500-ira-limit-to-7500/"
+  },
+  {
+   "fact": "In 2027 the age 50 and over catch-up limit for 401(k) plans rises to $8,500, so the total someone 50 or older can contribute is $34,000.",
+   "question": "If you are 50 or over: does your plan allow catch-up contributions, and are they on?",
+   "habit": "Put a reminder in your calendar on your birthday to review your retirement settings.",
+   "note": "US rules. General education, not personal advice.",
+   "source": "PLANSPONSOR",
+   "date": "12 Nov 2026",
+   "url": "https://www.plansponsor.com/irs-raises-401k-contribution-limit-to-25500-ira-limit-to-7500/"
+  }
+ ]
+}
