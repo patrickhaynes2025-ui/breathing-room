@@ -29,13 +29,13 @@ function show(id){const cur=$('.screen.on');
   const n=$('#'+id);n.hidden=false;requestAnimationFrame(()=>n.classList.add('on'));if(n.classList.contains('scroll'))n.scrollTop=0;
   document.body.dataset.screen=id;
   const st=id==='after'?'breathe':id;$$('#steps li').forEach(li=>{const i=ORDER.indexOf(li.dataset.s),j=ORDER.indexOf(st);li.classList.toggle('on',i===j);li.classList.toggle('past',j>i);if(i===j)li.setAttribute('aria-current','step');else li.removeAttribute('aria-current');});
-  Sky.setCalm(id==='breathe'?1:id==='home'||id==='done'||id==='after'?.35:0);
-  if(id!=='breathe')Sky.setBreath(0);
+  Sky.setCalm(id==='breathe'||id==='dusk'?1:id==='home'||id==='done'||id==='after'?.35:0);
+  if(id!=='breathe'&&id!=='dusk')Sky.setBreath(0);
   const h=n.querySelector('h1');if(h&&cur){h.setAttribute('tabindex','-1');setTimeout(()=>h.focus({preventScroll:true}),50);}
   Store.track('screen',{id});
   if(RENDER[id])RENDER[id]();}
 $$('[data-go]').forEach(b=>b.addEventListener('click',()=>{score.tick();show(b.dataset.go);}));
-$('#homeBtn').onclick=()=>{if(['breathe'].includes(document.body.dataset.screen))stopBreath(false);show('home');};
+$('#homeBtn').onclick=()=>{if(document.body.dataset.screen==='dusk')return;if(['breathe'].includes(document.body.dataset.screen))stopBreath(false);show('home');};
 
 /* ---------- first visit ---------- */
 const PROFS=[['creator','Creators and online business'],['real-estate','Real estate'],['software','Software and product'],['marketing','Marketing and creative'],['any','Another field']];
@@ -108,6 +108,9 @@ RENDER.home=()=>{const p=Store.profile||{};if(!p.goal){show('setup');return;}if(
       $('#follow').hidden=true;const t=$('#followThanks');t.textContent=Guide.afterOutcome(b.dataset.out);t.hidden=false;});}
   const today=Store.today();const doneToday=today&&today.action;
   $('#beginBtn').textContent=doneToday?'Breathe again':today&&today.breathSec?'Continue today’s step':'Take today’s step';
+  /* in the evening, Dusk leads and the morning step steps back */
+  {const hr=new Date().getHours(),eve=hr>=17||hr<4;$('#duskBtn').className=eve?'primary':'pill';$('#beginBtn').className=eve?'pill':'primary';
+    $('#duskBtn').textContent=today&&today.duskSec?'Dusk · wind down again':'Dusk · wind down tonight';}
   const st=stats();$('#how').open=st.total<2;
   $('#streak').textContent=st.streak>1?st.streak+' days in a row':'Best with headphones.';
   const n=Store.sessions.filter(x=>x.action).length;$('#windNote').textContent=n?'Your nebula holds a cloud for each of your '+n+(n===1?' step':' steps')+'. Drag to look around it.':'Drag to look around the nebula. Tap to light the gas.';};
@@ -234,6 +237,62 @@ RENDER.do=()=>{const p=Store.profile||{};const prof=(KNOW&&KNOW.professions[p.pr
 RENDER.done=()=>{remindCard($('#dnRemind'));const s=Store.today();$('#dnBody').textContent=Guide.closing(s);if(s&&s.how)showHow($('#dnHow'),{step:s.action,...s.how},'Your step, and how to do it well');else $('#dnHow').hidden=true;const st=stats();$('#dnStreak').textContent=st.streak>1?st.streak+' days in a row':'Day one. Come back tomorrow.';};
 $('#dnHome').onclick=()=>{score.stop();show('home');};
 
+/* ---------- dusk: the evening session ----------
+   One arc from lit to dark. Over the session the whole painting is multiplied toward amber and then
+   toward black, the breath slows and the out breath lengthens, the words go quiet, and the score thins
+   to a drone and then to silence. A single bowl marks the end for closed eyes. */
+const DK={on:false,t:0,last:0,phase:'',phaseStart:0,per:0,share:.4,raf:0,capI:0,T:600,thin:-1,hushed:false};
+const DUSK_LENS=[[5,'5 minutes'],[10,'10 minutes'],[15,'15 minutes']];
+const sm=(a,b,x)=>{const k=Math.min(1,Math.max(0,(x-a)/(b-a)));return k*k*(3-2*k);};
+const mix=(a,b,k)=>a+(b-a)*k;
+const rgb=(a,b,k,m=1)=>a.map((v,i)=>Math.round(mix(v,b[i],k)*m)).join(' ');
+/* captions by share of the session, so every length tells the same story */
+const DCAPS=[[.004,'Let your eyes rest on the point of light. Nothing else to do.'],[.1,'In through your nose. Let the out breath run a little longer each time.'],[.28,'The words go quiet now. Follow the light as it swells and settles.'],[.5,'If thoughts come, let them pass. Come back to the light.'],[.72,'Let your eyes close if they want to. The sound will thin out to silence.'],[.9,'Stay in the dark for a few more breaths. One bowl will mark the end.']];
+function duskLight(p){const w=sm(0,.35,p),d=sm(.12,.96,p),st=document.documentElement.style;
+  /* the multiply layer: white (no change), then amber, then nearly black */
+  $('#duskTint').style.background='rgb('+rgb([255,255,255],[255,146,58],w,1-.9*d)+')';
+  st.setProperty('--dkc',rgb([232,203,148],[226,118,56],w));st.setProperty('--dkp',mix(1,.34,d).toFixed(3));
+  st.setProperty('--dkt',rgb([238,233,225],[186,124,84],w));st.setProperty('--dkf',mix(1,.42,d).toFixed(3));}
+function dkCaption(t){const c=$('#dkCap');c.classList.remove('on');setTimeout(()=>{c.textContent=t;c.classList.add('on');},400);clearTimeout(dkCaption.h);dkCaption.h=setTimeout(()=>c.classList.remove('on'),Math.max(7000,t.split(' ').length*520));}
+const dkSndUI=()=>{$('#dkSnd').textContent=prefs.sound?'Sound on':'Sound off';$('#dkSnd').setAttribute('aria-pressed',prefs.sound);};
+$('#dkSnd').onclick=()=>{prefs.sound=!prefs.sound;savePrefs();score.setOn(prefs.sound);if(prefs.sound){score.unlock();if(!DK.hushed){score.start();score.setThin(Math.max(0,DK.thin));}}dkSndUI();};
+RENDER.duskIntro=()=>{if(!prefs.duskMin)prefs.duskMin=10;chipGroup($('#duskLen'),DUSK_LENS,prefs.duskMin,v=>{prefs.duskMin=v;savePrefs();});};
+$('#duskBtn').onclick=()=>{score.unlock();score.tick();show('duskIntro');};
+$('#duskBegin').onclick=async()=>{score.unlock();await score.resume();startDusk();};
+function startDusk(){DK.T=(prefs.duskMin||10)*60;DK.on=true;DK.t=0;DK.last=performance.now();DK.phase='';DK.capI=0;DK.thin=-1;DK.hushed=false;
+  $('#dkEnd').hidden=true;$('#dkFoot').hidden=false;$('#dkPoint').hidden=false;$('#dkPacer').hidden=false;$('#dkH').classList.remove('gone');$('#dkH').textContent='Breathe in';$('#dkCap').classList.remove('on');
+  duskLight(0);show('dusk');score.on=prefs.sound;score.binOn=false;score.start();dkSndUI();Store.track('dusk_start',{min:DK.T/60});
+  try{navigator.wakeLock&&navigator.wakeLock.request('screen').then(l=>{DK.lock=l;}).catch(()=>{});}catch(e){}
+  cancelAnimationFrame(DK.raf);DK.raf=requestAnimationFrame(duskLoop);}
+function duskPhase(k,dur,p){const c=$('#dkH');
+  if(p<.28){c.classList.add('fade');setTimeout(()=>{c.textContent=k==='in'?'Breathe in':'Breathe out';c.classList.remove('fade');},260);}else c.classList.add('gone');
+  score.phase(k,dur);}
+function duskLoop(){if(!DK.on)return;const now=performance.now(),dt=Math.min(.1,(now-DK.last)/1000);DK.last=now;if(!document.hidden)DK.t+=dt;
+  const p=Math.min(1,DK.t/DK.T),slow=sm(.05,.7,p);
+  /* the breath slows by up to a breath and a half a minute, and the out breath takes more of each one */
+  const pace=mix(prefs.pace,Math.max(4,prefs.pace-1.5),slow),share=mix(CONFIG.INHALE_SHARE,.34,slow);
+  if(DK.phase===''){DK.phase='in';DK.phaseStart=DK.t;DK.per=60/pace;DK.share=share;duskPhase('in',DK.per*share,p);}
+  const pt=DK.t-DK.phaseStart,ins=DK.per*DK.share,out=DK.per-ins;let v;
+  if(DK.phase==='in'){const x=Math.min(1,pt/ins);v=-Math.cos(Math.PI*x);if(pt>=ins){DK.phase='out';DK.phaseStart=DK.t;duskPhase('out',out,p);}}
+  else{const x=Math.min(1,pt/out);v=Math.cos(Math.PI*x);
+    if(pt>=out){if(p>=1){endDusk(true);return;}DK.phase='in';DK.phaseStart=DK.t;DK.per=60/pace;DK.share=share;duskPhase('in',DK.per*share,p);}}
+  Sky.setBreath(v*(1-.5*sm(.5,1,p)));document.documentElement.style.setProperty('--dkb',((v+1)/2).toFixed(3));
+  duskLight(p);
+  const th=sm(.2,.85,p);if(!DK.hushed&&Math.abs(th-DK.thin)>.02){DK.thin=th;score.setThin(th);}
+  if(p>=.9&&!DK.hushed){DK.hushed=true;score.hush();}
+  const left=Math.max(0,DK.T-DK.t);$('#dkLeft').textContent=Math.floor(left/60)+':'+String(Math.floor(left%60)).padStart(2,'0');$('#dkBar').style.width=(100*p).toFixed(2)+'%';
+  if(DK.capI<DCAPS.length&&p>=DCAPS[DK.capI][0]){dkCaption(DCAPS[DK.capI][1]);DK.capI++;}
+  DK.raf=requestAnimationFrame(duskLoop);}
+function endDusk(complete){if(!DK.on)return;DK.on=false;cancelAnimationFrame(DK.raf);Sky.setBreath(0);try{DK.lock&&DK.lock.release();}catch(e){}
+  if(DK.t>=30){const s=Store.openToday();Store.update(s.id,{duskSec:Math.round((s.duskSec||0)+DK.t),duskAt:new Date().toISOString()});}
+  Store.track('dusk_done',{sec:Math.round(DK.t),complete});
+  if(!complete){score.stop();show('home');return;}
+  /* stay dark: the last screen is two lines and a way back */
+  score.hush();setTimeout(()=>score.endBowl(),1400);duskLight(1);
+  $('#dkPoint').hidden=true;$('#dkFoot').hidden=true;$('#dkPacer').hidden=true;$('#dkEnd').hidden=false;setTimeout(()=>{try{$('#dkEndH').focus({preventScroll:true});}catch(e){}},50);}
+$('#dkStop').onclick=()=>endDusk(false);
+$('#dkHome').onclick=()=>{score.stop();show('home');};
+
 /* ---------- week ---------- */
 function stats(){const S=Store.sessions.filter(s=>s.breathSec||s.action);const days=new Set(S.map(s=>s.day));
   let streak=0;const d=new Date();if(!days.has(dayKey(d)))d.setDate(d.getDate()-1);while(days.has(dayKey(d))){streak++;d.setDate(d.getDate()-1);}
@@ -247,6 +306,7 @@ RENDER.week=()=>{const s=stats();const ol=$('#days');ol.textContent='';
     li.setAttribute('aria-label',d.toLocaleDateString('en-AU',{weekday:'long'})+': '+(ses&&ses.action?'full session':ses&&ses.breathSec?'breathed':'no session'));ol.append(li);}
   const dl=$('#stats');dl.textContent='';const add=(k,v)=>{const d=el('div');d.append(el('dt',null,k),el('dd',null,v));dl.append(d);};
   add('Streak',s.streak+(s.streak===1?' day':' days'));add('Sessions this week',String(s.wk.length));add('Minutes breathing',String(s.breathMin));
+  {const since=new Date();since.setDate(since.getDate()-6);const k=dayKey(since);const n=Store.sessions.filter(x=>x.duskSec&&x.day>=k).length;if(n)add('Evenings wound down',String(n));}
   add('Actions done',s.acts?s.done+' of '+s.acts+(s.partly?', '+s.partly+' partly':''):'None yet');
   {const L=$('#learned');L.textContent='';const ins=Learn.insights(Store.sessions);const ro=Learn.returnOdds(Store.sessions);
     L.append(el('h2','h3','What the app has learned about you'));
@@ -275,7 +335,7 @@ RENDER.memory=()=>{const p=Store.profile||{};const dl=$('#memProfile');dl.textCo
   if(!dl.children.length)dl.append(el('p','fine','Nothing about you yet.'));
   const ul=$('#memSessions');ul.textContent='';
   for(const s of [...Store.sessions].reverse()){const li=el('li');const k=el('div','k');
-    k.append(el('span','small mute',new Date(s.day+'T12:00').toLocaleDateString('en-AU',{weekday:'short',day:'numeric',month:'short'})+(s.breathSec?' · breathed '+Math.round(s.breathSec/60)+' min':'')+(s.hrBefore&&s.hrAfter?' · HR '+s.hrBefore+' to '+s.hrAfter:'')));
+    k.append(el('span','small mute',new Date(s.day+'T12:00').toLocaleDateString('en-AU',{weekday:'short',day:'numeric',month:'short'})+(s.breathSec?' · breathed '+Math.round(s.breathSec/60)+' min':'')+(s.hrBefore&&s.hrAfter?' · HR '+s.hrBefore+' to '+s.hrAfter:'')+(s.duskSec?' · Dusk '+Math.max(1,Math.round(s.duskSec/60))+' min':'')));
     if(s.action)k.append(el('span',null,s.action+(s.intention?' · '+s.intention:'')+(s.outcome?' · '+({done:'done',partly:'partly',not:'not yet'})[s.outcome]:'')));
     const b=el('button','link','Delete');b.onclick=()=>{Store.removeSession(s.id);syncMem();RENDER.memory();};li.append(k,b);ul.append(li);}
   if(!ul.children.length)ul.append(el('li','fine','No sessions yet.'));};
@@ -290,5 +350,5 @@ const qs=new URLSearchParams(location.search);
 if(qs.has('demo')){Guide.seedDemo(Store);Learn.train(Store.sessions);}
 /* plans made before goal-matched help (v0.1.3) are redrafted once, and a product goal gets the creator brief */
 {const p=Store.profile;if(p&&p.goal&&p.plan&&!p.planVer){Store.setProfile({planVer:2,plan:null,...(goalKind(p.goal)==='product'?{profession:'creator'}:{})});}}
-show(Store.profile&&Store.profile.goal?(Store.profile.plan?'home':'plan'):'setup');
+show(location.hash==='#dusk'?'duskIntro':Store.profile&&Store.profile.goal?(Store.profile.plan?'home':'plan'):'setup');
 Store.track('open',{day:dayKey(),returning:Store.sessions.length>0});

@@ -217,3 +217,27 @@ a.pill{display:inline-flex;align-items:center;text-decoration:none;color:var(--p
 #mWave{display:block;width:240px;max-width:100%;height:48px;margin:4px auto 0}
 #done .col{padding-bottom:120px;margin:auto 0}
 body[data-screen="done"] .bar{background:linear-gradient(#04080B 55%,rgba(4,8,11,0))}
+
+/* dusk: the evening session. One overlay multiplies the whole painting toward amber, then toward dark. */
+#duskTint{position:fixed;inset:0;z-index:2;pointer-events:none;mix-blend-mode:multiply;background:#fff;opacity:0;transition:opacity 2.5s ease}
+body[data-screen="dusk"] #duskTint{opacity:1}
+.bar{transition:opacity 1.2s ease}
+body[data-screen="dusk"] .bar{opacity:0;pointer-events:none}
+body[data-screen="dusk"] .veil{opacity:.25}
+body[data-screen="duskIntro"] .veil{opacity:1;background:rgba(4,8,11,.72)}
+body[data-screen="duskIntro"] .bar{background:linear-gradient(#04080B 60%,rgba(4,8,11,0))}
+body[data-screen="duskIntro"] .util{display:none}
+#dusk{flex-direction:column;justify-content:space-between;color:rgb(var(--dkt,238 233 225));--line:rgb(var(--dkt,238 233 225) / .16)}
+#dusk .cue{transition:opacity 2.4s ease}
+#dusk .cue.gone{opacity:0}
+#dusk .brfoot{opacity:var(--dkf,1)}
+#dusk .pill,#dusk .link{color:inherit}
+#dusk .prog i{background:rgb(var(--dkc,232 203 148))}
+#dusk>.dkpoint{position:absolute;left:50%;top:50%;width:220px;height:220px;margin:-110px 0 0 -110px;border-radius:50%;pointer-events:none;opacity:var(--dkp,1);
+  background:radial-gradient(circle,rgb(var(--dkc,232 203 148)) 0 2.4%,rgb(var(--dkc,232 203 148) / .6) 4.5%,rgb(var(--dkc,232 203 148) / .2) 16%,rgb(var(--dkc,232 203 148) / .06) 38%,transparent 62%);
+  transform:scale(calc(.78 + .5*var(--dkb,0)))}
+.dkend{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:16px;text-align:center;padding:0 var(--gut);opacity:.7}
+.dkend .body{max-width:30ch}
+.dkprep{display:grid;gap:12px}
+#duskIntro .col{padding-bottom:48px}
+@media (prefers-reduced-motion:reduce){#duskTint,.bar,#dusk .cue{transition:none}#dusk>.dkpoint{transform:none}}

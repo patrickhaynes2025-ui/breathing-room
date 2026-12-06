@@ -17,6 +17,7 @@
 <body data-screen="home">
 <canvas id="sky" aria-hidden="true"></canvas>
 <div class="veil" aria-hidden="true"></div>
+<div id="duskTint" aria-hidden="true"></div>
 
 <header class="bar">
   <button class="mark" id="homeBtn" aria-label="Breathing Room, home">Breathing Room</button>
@@ -80,12 +81,14 @@
       <p class="small mute rDone" hidden>Added. See you tomorrow morning.</p>
     </section>
     <button class="primary" id="beginBtn">Take today's step</button>
+    <button class="pill" id="duskBtn">Dusk · wind down tonight</button>
     <details class="how" id="how">
       <summary>How the ten minutes work</summary>
       <dl>
         <div><dt>Breathe, 3 min</dt><dd>Slow breathing settles your body so you can think clearly.</dd></div>
         <div><dt>Know, 3 min</dt><dd>Three real changes in your field, each with what it means for your goal.</dd></div>
         <div><dt>Do, 2 min</dt><dd>Pick one small step on your current milestone. Tomorrow I ask how it went.</dd></div>
+        <div><dt>Dusk, in the evening</dt><dd>A separate wind down before bed. The light warms and dims, your breath slows, and the sound thins out to silence.</dd></div>
       </dl>
     </details>
     <p class="small mute" id="streak"></p>
@@ -175,6 +178,58 @@
       <p class="small mute rDone" hidden>Added. See you tomorrow morning.</p>
     </section>
     <button class="pill" id="dnHome">Back to your nebula</button>
+  </div>
+</section>
+
+<!-- dusk: before the evening session -->
+<section class="screen scroll" id="duskIntro" aria-labelledby="diH" hidden>
+  <div class="col">
+    <p class="kicker">Dusk · the evening session</p>
+    <h1 class="h hero" id="diH">Let the day go dark.</h1>
+    <p class="body">A quiet wind down before bed. The screen warms and dims, your breath slows, and the sound thins out to silence. All you do is rest your eyes on one point of light.</p>
+    <fieldset><legend>How long tonight?</legend><div class="chips" id="duskLen" role="radiogroup" aria-label="Session length"></div></fieldset>
+    <section class="glass dkprep">
+      <h2 class="h3">Before you begin</h2>
+      <ol class="howlist">
+        <li>Dim the lights in the room. This matters more than the screen.</li>
+        <li>Turn your screen brightness down.</li>
+        <li>Sit or lie somewhere you can stay still. Headphones help.</li>
+      </ol>
+    </section>
+    <button class="primary" id="duskBegin">Begin Dusk</button>
+    <details class="how" id="duskWhy">
+      <summary>The tradition and the science</summary>
+      <dl>
+        <div><dt>The tradition</dt><dd>Many contemplative traditions rest attention on a point between the brows, often called the third eye. Later writers linked it to the pineal gland, a pea sized gland deep in the brain that Descartes called the seat of the soul.</dd></div>
+        <div><dt>The science</dt><dd>The pineal gland makes melatonin, the hormone that tells your body it is night. It rises as light fades, and bright evening light holds it back. Slow breathing, around six breaths a minute or fewer, is linked with a calmer body.</dd></div>
+        <div><dt>What this is, honestly</dt><dd>A ritual built on those two real levers: less light and slower breath. No sound or frequency has been shown to activate the gland. Education only, not medical advice.</dd></div>
+      </dl>
+    </details>
+    <button class="pill" data-go="home">Back</button>
+  </div>
+</section>
+
+<!-- dusk: the session -->
+<section class="screen" id="dusk" aria-labelledby="dkH" hidden>
+  <div class="dkpoint" id="dkPoint" aria-hidden="true"></div>
+  <div class="pacer" id="dkPacer">
+    <h1 class="cue" id="dkH" aria-live="polite">Breathe in</h1>
+  </div>
+  <div class="brfoot" id="dkFoot">
+    <p class="caption" id="dkCap" aria-live="polite"></p>
+    <div class="prog" aria-hidden="true"><i id="dkBar"></i></div>
+    <div class="row between">
+      <span class="small" id="dkLeft">10:00</span>
+      <div class="row tight">
+        <button class="pill" id="dkSnd" aria-pressed="true">Sound on</button>
+        <button class="link" id="dkStop">End</button>
+      </div>
+    </div>
+  </div>
+  <div class="dkend" id="dkEnd" hidden>
+    <h2 class="h" id="dkEndH" tabindex="-1">Good night.</h2>
+    <p class="body">Put the phone down and keep the lights low. Sleep will come when it is ready.</p>
+    <button class="link" id="dkHome">Back to Breathing Room</button>
   </div>
 </section>
 

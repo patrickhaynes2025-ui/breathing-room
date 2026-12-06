@@ -52,10 +52,17 @@ export class Score{
       if(this.on&&this.el.paused){const pr=this.el.play();if(pr)pr.catch(()=>{});}}catch(e){}}
   get running(){return !!(this.c&&this.c.state==='running');}
   async resume(){const c=this.ensure();if(!c)return false;if(c.state!=='running'){try{await c.resume();}catch(e){}}return true;}
-  start(){if(!this.ensure())return;const t=this.c.currentTime;this.out.gain.cancelScheduledValues(t);this.out.gain.setTargetAtTime(this.on?.9:0,t,1.5);this.strG.gain.setTargetAtTime(.9,t,4);this.midG.gain.setTargetAtTime(this.midLevel,t,4);
+  start(){if(!this.ensure())return;this.thin=0;const t=this.c.currentTime;this.out.gain.cancelScheduledValues(t);this.out.gain.setTargetAtTime(this.on?.9:0,t,1.5);this.strG.gain.setTargetAtTime(.9,t,4);this.midG.gain.setTargetAtTime(this.midLevel,t,4);
     this.bG.gain.setTargetAtTime(this.binOn?.012:0,t,2);}
   /* quiet the score without stopping it, for the reading screens */
   rest(){if(!this.c)return;const t=this.c.currentTime;this.strG.gain.setTargetAtTime(.25,t,3);this.midG.gain.setTargetAtTime(this.midLevel*.3,t,3);this.bG.gain.setTargetAtTime(0,t,1);}
+  /* Dusk: thin the score toward silence. 0 is the full score, 1 is a bare drone. */
+  setThin(v){this.thin=Math.max(0,Math.min(1,v));if(!this.c)return;const t=this.c.currentTime,k=1-this.thin;
+    this.strG.gain.setTargetAtTime(.9*(.22+.78*k),t,4);this.midG.gain.setTargetAtTime(this.midLevel*k*k,t,4);}
+  /* the drone itself lets go, so the last breaths are in silence */
+  hush(){if(!this.c)return;const t=this.c.currentTime;this.thin=1;this.strG.gain.setTargetAtTime(0,t,5);this.midG.gain.setTargetAtTime(0,t,3);this.bG.gain.setTargetAtTime(0,t,2);}
+  /* one low bowl, so closed eyes know the session is over */
+  endBowl(){if(!this.c||!this.on)return;this.bowl(D3,this.c.currentTime+.05,0);}
   stop(){if(!this.c)return;const t=this.c.currentTime;this.out.gain.setTargetAtTime(0,t,1.2);}
   setOn(v){this.on=v;if(!v&&this.el){try{this.el.pause();}catch(e){}}if(this.c)this.out.gain.setTargetAtTime(v?.9:0,this.c.currentTime,.4);}
   setBinaural(v){this.binOn=v;if(this.c)this.bG.gain.setTargetAtTime(v?.012:0,this.c.currentTime,1.5);}
@@ -76,13 +83,15 @@ export class Score{
   /* called by the pacer at the start of each phase */
   phase(kind,dur){const c=this.c;if(!c||!this.on)return;const t=c.currentTime+.03;this.n++;
     /* inhale opens the sound and the strings, exhale closes them */
-    this.tone.frequency.cancelScheduledValues(t);this.tone.frequency.setTargetAtTime(kind==='in'?4200:1900,t,dur/3);
-    this.strF.frequency.setTargetAtTime(kind==='in'?520:300,t,dur/3);
+    const th=this.thin||0;
+    this.tone.frequency.cancelScheduledValues(t);this.tone.frequency.setTargetAtTime(kind==='in'?4200-2700*th:1900-900*th,t,dur/3);
+    this.strF.frequency.setTargetAtTime(kind==='in'?520-200*th:300-60*th,t,dur/3);
     const notes=kind==='in'?[0,2,3,5,7]:[8,6,5,3,0];const off=(this.n>>1)%3===2?1:0;
-    const count=kind==='in'?4:5;const az0=kind==='in'?-1.2:1.2;
+    const count=Math.max(0,Math.round((kind==='in'?4:5)*(1-th*1.2)));const az0=kind==='in'?-1.2:1.2;
     for(let i=0;i<count;i++){const k=Math.min(SCALE.length-1,notes[i]+off);const tt=t+(i/count)*dur*.85+Math.random()*.05;
-      this.piano(SCALE[k],tt,az0+(kind==='in'?1:-1)*i*.6,(kind==='in'?.5+.12*i:.7-.1*i)*.55);}
-    if(kind==='in'&&this.n%4===1)this.harmonic(this.n%8===1?587.33:440,t+dur*.4,dur*1.6,(this.n%3-1)*1.4);
+      this.piano(SCALE[k],tt,az0+(kind==='in'?1:-1)*i*.6,(kind==='in'?.5+.12*i:.7-.1*i)*.55*(1-.5*th));}
+    if(th>=1)return;
+    if(kind==='in'&&this.n%4===1&&th<.5)this.harmonic(this.n%8===1?587.33:440,t+dur*.4,dur*1.6,(this.n%3-1)*1.4);
     if(kind==='out'&&this.n%4===2)this.bowl(D3,t+.1,Math.PI*(this.n%8===2?.7:-.7));}
   /* interaction sound: a soft tone in the key */
   tick(hi){if(!this.c||!this.on)return;const c=this.c,t=c.currentTime;const o=new OscillatorNode(c,{type:'sine',frequency:hi?880:587.33});const g=new GainNode(c,{gain:0});
