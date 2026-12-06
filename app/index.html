@@ -24,6 +24,7 @@
   <ol class="steps" id="steps" aria-label="Today's session">
     <li data-s="breathe">Breathe</li><li data-s="know">Know</li><li data-s="do">Do</li>
   </ol>
+  <button class="link" id="resetBtn">Start over</button>
   <nav class="util" id="util">
     <button class="link" data-go="week">Your week</button>
     <button class="link" data-go="memory">Memory</button>
@@ -92,6 +93,7 @@
       </dl>
     </details>
     <p class="small mute" id="streak"></p>
+    <button class="link" id="resetHome">Start over</button>
   </div>
 </section>
 
@@ -101,7 +103,7 @@
     <h2 class="h2" id="mH">Check your heart first?</h2>
     <p class="body" id="mBody">Rest a fingertip gently over the back camera and flash for 30 seconds. We compare it with the end of the session. It is a camera estimate, not a medical reading.</p>
     <div class="meter" id="meter" hidden><div class="ring" id="mRing"></div><canvas id="mWave" width="240" height="48" aria-hidden="true"></canvas><p class="small" id="mStatus">Cover the camera</p></div>
-    <div class="row"><button class="primary" id="mStart">Measure</button><button class="pill" id="mSkip">Skip</button></div>
+    <div class="row"><button class="primary" id="mStart">Measure</button><button class="pill" id="mAgain" hidden>Start the scan again</button><button class="pill" id="mSkip">Skip</button></div>
   </div>
   <div class="pacer" id="pacer">
     <h1 class="cue" id="brH" aria-live="polite">Breathe in</h1>
@@ -259,6 +261,15 @@
   </div>
 </section>
 </main>
+
+<div class="sheet" id="resetSheet" role="dialog" aria-modal="true" aria-labelledby="rsH" hidden>
+  <div class="glass sheetbox">
+    <h2 class="h3" id="rsH" tabindex="-1">Start over</h2>
+    <button class="opt" id="rsToday"><b>Restart today's session</b><span>Clears today's progress and begins again from the heart check.</span></button>
+    <button class="opt warn" id="rsAll"><b>Start fresh with a new goal</b><span>Deletes your goal, plan and history on this device.</span></button>
+    <button class="link" id="rsCancel">Cancel</button>
+  </div>
+</div>
 
 <footer class="foot" id="foot">
   <span id="windNote">Drag to look around. Tap to light the gas.</span>

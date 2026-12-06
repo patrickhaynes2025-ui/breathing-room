@@ -24,9 +24,10 @@ fetch('content/know.json').then(r=>r.json()).then(k=>{KNOW=k;}).catch(()=>{});
 
 /* ---------- screens ---------- */
 const ORDER=['breathe','know','do'];
-function show(id){const cur=$('.screen.on');
-  if(cur&&cur.id!==id){cur.classList.remove('on');setTimeout(()=>{if(!cur.classList.contains('on'))cur.hidden=true;},900);}
-  const n=$('#'+id);n.hidden=false;requestAnimationFrame(()=>n.classList.add('on'));if(n.classList.contains('scroll'))n.scrollTop=0;
+function show(id){const cur=$('.screen.on');const n=$('#'+id);
+  /* every other screen leaves, shown or half shown, so a redirect inside a screen can never leave two up */
+  $$('.screen').forEach(s=>{if(s===n||(s.hidden&&!s.classList.contains('on')))return;s.classList.remove('on');setTimeout(()=>{if(!s.classList.contains('on'))s.hidden=true;},900);});
+  n.hidden=false;requestAnimationFrame(()=>{if(document.body.dataset.screen===id)n.classList.add('on');});if(n.classList.contains('scroll'))n.scrollTop=0;
   document.body.dataset.screen=id;
   const st=id==='after'?'breathe':id;$$('#steps li').forEach(li=>{const i=ORDER.indexOf(li.dataset.s),j=ORDER.indexOf(st);li.classList.toggle('on',i===j);li.classList.toggle('past',j>i);if(i===j)li.setAttribute('aria-current','step');else li.removeAttribute('aria-current');});
   Sky.setCalm(id==='breathe'||id==='dusk'?1:id==='home'||id==='done'||id==='after'?.35:0);
@@ -133,7 +134,7 @@ function caption(t){const c=$('#caption');c.classList.remove('on');setTimeout(()
 
 function startBreathe(){show('breathe');setPace(prefs.pace);sndUI();score.on=prefs.sound;score.binOn=prefs.binaural;
   $('#pacer').hidden=true;$('#brfoot').style.visibility='hidden';
-  const m=$('#measure');m.hidden=false;$('#meter').hidden=true;$('#mStart').hidden=false;$('#mSkip').textContent='Skip';
+  const m=$('#measure');m.hidden=false;$('#meter').hidden=true;$('#mStart').hidden=false;$('#mStart').textContent='Measure';$('#mAgain').hidden=true;$('#mSkip').textContent='Skip';
   $('#mH').textContent='Check your heart first?';
   $('#mBody').textContent='Rest a fingertip gently over the back camera and flash for '+CONFIG.MEASURE_SECONDS+' seconds. We compare it with the end of the session. It is a camera estimate, not a medical reading.';
   if(!PPG.supported()){m.hidden=true;beginBreath();return;}
@@ -141,13 +142,14 @@ function startBreathe(){show('breathe');setPace(prefs.pace);sndUI();score.on=pre
 function drawWave(w){const c=$('#mWave');if(!c||!w||w.length<4)return;const x=c.getContext('2d');const W=c.width,H=c.height;x.clearRect(0,0,W,H);
   const n=w.length,sm=w.map((v,i)=>{let a=0,k=0;for(let j=Math.max(0,i-15);j<=Math.min(n-1,i+15);j++){a+=w[j];k++;}return v-a/k;});
   const mx=Math.max(.5,...sm.map(Math.abs));x.strokeStyle='#9FD9C8';x.lineWidth=2;x.beginPath();sm.forEach((v,i)=>{const px=i/(n-1)*W,py=H/2-v/mx*(H/2-4);i?x.lineTo(px,py):x.moveTo(px,py);});x.stroke();}
-async function measure(when){const m=$('#measure');$('#meter').hidden=false;$('#mStart').hidden=true;$('#mStatus').textContent='Starting the camera';$('#mRing').textContent='';
+async function measure(when){const m=$('#measure');$('#meter').hidden=false;$('#mStart').hidden=true;
+  $('#mAgain').hidden=false;$('#mAgain').onclick=()=>{if(ppgAbort)ppgAbort.abort();Store.track('ppg_restart',{when});setTimeout(()=>measure(when),450);};$('#mStatus').textContent='Starting the camera';$('#mRing').textContent='';
   ppgAbort=new AbortController();
   const r=await PPG.measure(CONFIG.MEASURE_SECONDS,s=>{const ring=$('#mRing');ring.classList.toggle('ok',s.covered);
     $('#mStatus').textContent=!s.covered?(s.progress>0?'Keep your fingertip still over the camera':'Cover the camera and flash with a fingertip'):s.progress<1?'Hold still. '+Math.ceil(CONFIG.MEASURE_SECONDS*(1-s.progress))+' seconds':'Done';
     ring.textContent=s.bpm||'';drawWave(s.wave);
     if(!s.torch&&!s.covered)$('#mStatus').textContent=(s.progress>0?'Keep your fingertip still. ':'')+'This phone does not let the app turn on the flash, so face a bright lamp or window and rest your fingertip lightly over the back camera.';},ppgAbort.signal);
-  ppgAbort=null;if(r===null)return;
+  ppgAbort=null;if(r===null)return;$('#mAgain').hidden=true;
   if(r.hr)Sky.setPulse(r.hr);const k=when==='before'?{hrBefore:r.hr,hrvBefore:r.rmssd}:{hrAfter:r.hr,hrvAfter:r.rmssd};
   if(r.error){Store.track('ppg_fail',{when,reason:r.error});
     $('#mStatus').textContent=r.error==='denied'?'Camera permission was not given. That is fine.':r.error==='unavailable'?'No camera is available here. That is fine.':'The reading was not clear enough this time.';
@@ -292,6 +294,19 @@ function endDusk(complete){if(!DK.on)return;DK.on=false;cancelAnimationFrame(DK.
   $('#dkPoint').hidden=true;$('#dkFoot').hidden=true;$('#dkPacer').hidden=true;$('#dkEnd').hidden=false;setTimeout(()=>{try{$('#dkEndH').focus({preventScroll:true});}catch(e){}},50);}
 $('#dkStop').onclick=()=>endDusk(false);
 $('#dkHome').onclick=()=>{score.stop();show('home');};
+
+/* ---------- start over ----------
+   One sheet, two choices: restart today from the heart check, or wipe this device and begin with a new goal. */
+function haltSession(){if(ppgAbort){try{ppgAbort.abort();}catch(e){}}
+  if(B.on){B.on=false;cancelAnimationFrame(B.raf);try{B.lock&&B.lock.release();}catch(e){}}
+  Sky.setBreath(0);$('#measure').hidden=true;$('#mAgain').hidden=true;score.stop();session=null;}
+const sheet=open=>{$('#resetSheet').hidden=!open;if(open)setTimeout(()=>{try{$('#rsH').focus({preventScroll:true});}catch(e){}},50);};
+$('#resetBtn').onclick=$('#resetHome').onclick=()=>{score.tick();sheet(true);};
+$('#rsCancel').onclick=()=>sheet(false);
+$('#resetSheet').onclick=e=>{if(e.target===$('#resetSheet'))sheet(false);};
+addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#resetSheet').hidden)sheet(false);});
+$('#rsToday').onclick=()=>{haltSession();const t=Store.today();if(t)Store.removeSession(t.id);syncMem();Learn.train(Store.sessions);Store.track('restart_today');sheet(false);show('home');};
+$('#rsAll').onclick=()=>{haltSession();Store.wipe();Sky.setMemories([]);try{localStorage.removeItem('br.prefs');}catch(e){}delete prefs.reminder;Learn.train(Store.sessions);sheet(false);show('setup');};
 
 /* ---------- week ---------- */
 function stats(){const S=Store.sessions.filter(s=>s.breathSec||s.action);const days=new Set(S.map(s=>s.day));
