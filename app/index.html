@@ -22,7 +22,7 @@
 <header class="bar">
   <button class="mark" id="homeBtn" aria-label="Breathing Room, home">Breathing Room</button>
   <ol class="steps" id="steps" aria-label="Today's session">
-    <li data-s="breathe">Breathe</li><li data-s="know">Know</li><li data-s="do">Do</li>
+    <li data-s="breathe">Breathe</li><li data-s="plan">Plan</li><li data-s="know">Brief</li><li data-s="do">Do</li>
   </ol>
   <button class="link" id="resetBtn">Start over</button>
   <nav class="util" id="util">
@@ -32,10 +32,45 @@
 </header>
 
 <main>
+<!-- opening: always the nebula and the score first -->
+<section class="screen" id="open" aria-labelledby="opH">
+  <div class="opener">
+    <p class="kicker" id="opHello">Good morning</p>
+    <h1 class="h" id="opH">Ten minutes to breathe, see clearly, and choose one good move.</h1>
+    <div class="row">
+      <button class="primary" id="openGo">Take the tour</button>
+      <button class="pill" id="openDusk" hidden>Dusk · wind down tonight</button>
+    </div>
+    <div class="row">
+      <button class="link" id="openSkip">Skip the tour</button>
+      <button class="link" id="openPlan" hidden>My plan</button>
+      <button class="link" id="openTour" hidden>Take the tour</button>
+      <button class="link" id="openSnd" aria-pressed="true">Sound on</button>
+    </div>
+  </div>
+</section>
+
+<!-- the tour: what this is and how it helps -->
+<section class="screen" id="tour" aria-labelledby="trH" hidden>
+  <div class="opener">
+    <div class="glass tourcard" id="tourCard">
+      <p class="kicker" id="trK"></p>
+      <h1 class="h" id="trH" aria-live="polite"></h1>
+      <p class="body" id="trB"></p>
+      <ol class="dots" id="trDots" aria-hidden="true"></ol>
+      <div class="row between">
+        <button class="link" id="trBack">Back</button>
+        <button class="primary" id="trNext">Next</button>
+      </div>
+    </div>
+    <button class="link" id="trSkip">Skip the tour</button>
+  </div>
+</section>
+
 <!-- first visit -->
 <section class="screen scroll" id="setup" aria-labelledby="setupH" hidden>
   <div class="col">
-    <p class="kicker">Breathing Room is ten minutes each morning that move one goal forward.</p>
+    <p class="kicker">You are settled. Now choose what the next 90 days are for.</p>
     <h1 class="h" id="setupH">What do you want to be true in 90 days?</h1>
     <label class="field"><span>Your goal, in your own words</span><textarea id="goal" rows="2" maxlength="160" placeholder="For example: get promoted to team lead"></textarea></label>
     <div class="chips" id="goalEx" aria-label="Examples"></div>
@@ -60,7 +95,7 @@
 </section>
 
 <!-- home -->
-<section class="screen scroll" id="home" aria-labelledby="homeH">
+<section class="screen scroll" id="home" aria-labelledby="homeH" hidden>
   <div class="col center">
     <p class="kicker" id="hello">Good morning</p>
     <p class="small mute">Your 90-day goal</p>
@@ -81,13 +116,14 @@
       <div class="row left"><a class="pill rG" target="_blank" rel="noopener">Add to Google Calendar</a><a class="pill rI" download="breathing-room.ics">Apple or Outlook</a></div>
       <p class="small mute rDone" hidden>Added. See you tomorrow morning.</p>
     </section>
-    <button class="primary" id="beginBtn">Take today's step</button>
+    <button class="primary" id="beginBtn">See today's brief</button>
     <button class="pill" id="duskBtn">Dusk · wind down tonight</button>
     <details class="how" id="how">
       <summary>How the ten minutes work</summary>
       <dl>
-        <div><dt>Breathe, 3 min</dt><dd>Slow breathing settles your body so you can think clearly.</dd></div>
-        <div><dt>Know, 3 min</dt><dd>Three real changes in your field, each with what it means for your goal.</dd></div>
+        <div><dt>Heart, 1 min</dt><dd>A fingertip scan before and after shows what the breathing did.</dd></div>
+        <div><dt>Breathe and focus, 3 min</dt><dd>Slow breathing with your eyes on one point of light settles your body so you can think clearly.</dd></div>
+        <div><dt>Plan and brief, 3 min</dt><dd>Your goal and milestones, then three real changes in your field and what each means for you.</dd></div>
         <div><dt>Do, 2 min</dt><dd>Pick one small step on your current milestone. Tomorrow I ask how it went.</dd></div>
         <div><dt>Dusk, in the evening</dt><dd>A separate wind down before bed. The light warms and dims, your breath slows, and the sound thins out to silence.</dd></div>
       </dl>
@@ -99,6 +135,7 @@
 
 <!-- breathe -->
 <section class="screen" id="breathe" aria-labelledby="brH" hidden>
+  <div class="dkpoint" id="brPoint" aria-hidden="true" hidden></div>
   <div class="measure glass" id="measure" hidden>
     <h2 class="h2" id="mH">Check your heart first?</h2>
     <p class="body" id="mBody">Rest a fingertip gently over the back camera and flash for 30 seconds. We compare it with the end of the session. It is a camera estimate, not a medical reading.</p>
@@ -133,7 +170,7 @@
   <div class="col center">
     <h1 class="h" id="afH">Nicely done.</h1>
     <div class="hrres glass" id="hrRes" hidden></div>
-    <button class="primary" id="toKnow">See what changed today</button>
+    <button class="primary" id="toKnow">See your plan</button>
   </div>
 </section>
 
@@ -207,7 +244,7 @@
         <div><dt>What this is, honestly</dt><dd>A ritual built on those two real levers: less light and slower breath. No sound or frequency has been shown to activate the gland. Education only, not medical advice.</dd></div>
       </dl>
     </details>
-    <button class="pill" data-go="home">Back</button>
+    <button class="pill" data-go="open">Back</button>
   </div>
 </section>
 

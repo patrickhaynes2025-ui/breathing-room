@@ -1,6 +1,6 @@
 # Breathing Room v0.1
 
-A ten minute morning ritual, phone first: Breathe (3 min), Know (3 min), Do (2 min), plus a weekly review.
+A ten minute ritual, phone first. It opens on the nebula and its score, then runs in this order: a first-visit tour, a heart rate check, Breathe and focus (3 min), your goal and plan, the daily brief (3 min) and one step to Do (2 min). Dusk is a separate evening wind down, and there is a weekly review.
 The visual is the breath nebula (app/js/nebula.js): a ray-marched 3D gas volume with a light at its core. The earlier Liquid Sky version is kept in app/js/sky.js but no longer used.
 
 ## Run it

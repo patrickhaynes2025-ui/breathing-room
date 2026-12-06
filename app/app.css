@@ -233,14 +233,14 @@ body[data-screen="duskIntro"] .util{display:none}
 #dusk .brfoot{opacity:var(--dkf,1)}
 #dusk .pill,#dusk .link{color:inherit}
 #dusk .prog i{background:rgb(var(--dkc,232 203 148))}
-#dusk>.dkpoint{position:absolute;left:50%;top:50%;width:220px;height:220px;margin:-110px 0 0 -110px;border-radius:50%;pointer-events:none;opacity:var(--dkp,1);
+.screen>.dkpoint{position:absolute;left:50%;top:50%;width:220px;height:220px;margin:-110px 0 0 -110px;border-radius:50%;pointer-events:none;opacity:var(--dkp,1);
   background:radial-gradient(circle,rgb(var(--dkc,232 203 148)) 0 2.4%,rgb(var(--dkc,232 203 148) / .6) 4.5%,rgb(var(--dkc,232 203 148) / .2) 16%,rgb(var(--dkc,232 203 148) / .06) 38%,transparent 62%);
   transform:scale(calc(.78 + .5*var(--dkb,0)))}
 .dkend{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:16px;text-align:center;padding:0 var(--gut);opacity:.7}
 .dkend .body{max-width:30ch}
 .dkprep{display:grid;gap:12px}
 #duskIntro .col{padding-bottom:48px}
-@media (prefers-reduced-motion:reduce){#duskTint,.bar,#dusk .cue{transition:none}#dusk>.dkpoint{transform:none}}
+@media (prefers-reduced-motion:reduce){#duskTint,.bar,#dusk .cue{transition:none}.screen>.dkpoint{transform:none}}
 
 /* start over: a header link on the session screens, a quiet link on home, and one sheet with two choices */
 #resetBtn{display:none}
@@ -254,3 +254,32 @@ body[data-screen="breathe"] #resetBtn,body[data-screen="after"] #resetBtn,body[d
 .opt.warn b{color:#F0C7C0}
 .sheetbox .link{justify-self:center}
 @media (max-width:560px){body[data-screen="breathe"] .steps,body[data-screen="after"] .steps,body[data-screen="know"] .steps,body[data-screen="do"] .steps{gap:10px}}
+
+/* the new order: an opening on the nebula, a tour, heart, breath and focus, then plan, brief and step */
+.opener{width:100%;max-width:560px;display:grid;gap:20px;justify-items:center;text-align:center;align-self:end;padding-bottom:8vh}
+#open,#tour{align-items:flex-end}
+body[data-screen="open"] .veil,body[data-screen="tour"] .veil{opacity:.5}
+body[data-screen="open"] .util,body[data-screen="tour"] .util,body[data-screen="plan"] .util{display:none}
+body[data-screen="open"] .foot{opacity:1!important;pointer-events:auto!important}
+body[data-screen="open"] #windNote{display:inline}
+body[data-screen="open"] .opener{padding-bottom:calc(8vh + 40px)}
+.tourcard{display:grid;gap:14px;text-align:left;width:100%}
+.tourcard .h{font-size:clamp(28px,6.4vw,38px)}
+.tourcard .kicker{color:var(--champ)}
+.tourcard.swap>*:not(.row):not(.dots){opacity:0}
+.tourcard>*{transition:opacity .35s ease}
+.dots{list-style:none;margin:4px 0 0;padding:0;display:flex;gap:8px}
+.dots li{width:6px;height:6px;border-radius:50%;background:var(--dim)}
+.dots li.on{background:var(--pearl)}
+body[data-screen="setup"] .steps,body[data-screen="plan"] .steps{display:flex}
+body[data-screen="setup"] #resetBtn,body[data-screen="plan"] #resetBtn{display:block}
+/* only the current step is spelled out, so the header fits a phone */
+.steps{align-items:center}
+.steps li:not(.on){font-size:0;width:6px;height:6px;border-radius:50%;background:var(--dim)}
+.steps li.past{background:var(--jade)}
+body.eve[data-screen="breathe"] #duskTint{opacity:1}
+@media (prefers-reduced-motion:reduce){.tourcard>*{transition:none}}
+body[data-screen="open"] .veil{opacity:.28}
+#open .opener{text-shadow:0 1px 18px rgba(2,5,7,.9);gap:16px}
+#open .opener .primary{text-shadow:none}
+#opH{max-width:17ch}
