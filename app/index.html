@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#04080B">
-<meta name="description" content="Breathing Room: a ten minute morning ritual. Breathe with a living nebula, learn three things that changed in your field, and choose one good move.">
+<meta name="description" content="Breathing Room: a five minute ritual for people working toward one big goal. Settle with slow breathing, then take one real step.">
 <title>Breathing Room</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
@@ -22,7 +22,7 @@
 <header class="bar">
   <button class="mark" id="homeBtn" aria-label="Breathing Room, home">Breathing Room</button>
   <ol class="steps" id="steps" aria-label="Today's session">
-    <li data-s="breathe">Breathe</li><li data-s="plan">Plan</li><li data-s="know">Brief</li><li data-s="do">Do</li>
+    <li data-s="breathe">Breathe</li><li data-s="plan">Plan</li><li data-s="do">Do</li>
   </ol>
   <button class="link" id="resetBtn">Start over</button>
   <nav class="util" id="util">
@@ -36,7 +36,7 @@
 <section class="screen" id="open" aria-labelledby="opH">
   <div class="opener">
     <p class="kicker" id="opHello">Good morning</p>
-    <h1 class="h" id="opH">Ten minutes to breathe, see clearly, and choose one good move.</h1>
+    <h1 class="h" id="opH">Calm down. Then get one real thing done.</h1>
     <div class="row">
       <button class="primary" id="openGo">Take the tour</button>
       <button class="pill" id="openDusk" hidden>Dusk · wind down tonight</button>
@@ -45,6 +45,7 @@
       <button class="link" id="openSkip">Skip the tour</button>
       <button class="link" id="openPlan" hidden>My plan</button>
       <button class="link" id="openTour" hidden>Take the tour</button>
+      <button class="link" id="openHeart" aria-pressed="false" hidden>Heart check off</button>
       <button class="link" id="openSnd" aria-pressed="true">Sound on</button>
     </div>
   </div>
@@ -70,13 +71,13 @@
 <!-- first visit -->
 <section class="screen scroll" id="setup" aria-labelledby="setupH" hidden>
   <div class="col">
-    <p class="kicker">You are settled. Now choose what the next 90 days are for.</p>
+    <p class="kicker">Start with the goal. Then one minute of breathing, and your plan.</p>
     <h1 class="h" id="setupH">What do you want to be true in 90 days?</h1>
     <label class="field"><span>Your goal, in your own words</span><textarea id="goal" rows="2" maxlength="160" placeholder="For example: get promoted to team lead"></textarea></label>
     <div class="chips" id="goalEx" aria-label="Examples"></div>
-    <fieldset><legend>Your field, so the news fits you</legend><div class="chips" id="profChips"></div></fieldset>
+    <fieldset><legend>Your field, so the steps fit you</legend><div class="chips" id="profChips"></div></fieldset>
     <button class="primary" id="setupSave" disabled>Make my plan</button>
-    <p class="fine">In this preview what you enter stays in this browser. You can see and delete it any time under Memory. Education only, not medical or financial advice. <a href="https://findahelpline.com" target="_blank" rel="noopener">Need to talk to someone? Find a helpline</a></p>
+    <p class="fine">Your goal and steps are saved in this browser and sent to the AI guide so it can write your plan and steps. You can delete them any time under Memory. <a href="privacy.html" target="_blank" rel="noopener">Privacy</a> · <a href="terms.html" target="_blank" rel="noopener">Terms</a>. Education only, not medical or financial advice. <a href="https://findahelpline.com" target="_blank" rel="noopener">Need to talk to someone? Find a helpline</a></p>
   </div>
 </section>
 
@@ -111,20 +112,20 @@
     <p class="body thanks" id="followThanks" hidden></p>
     <section class="remind glass" id="homeRemind" hidden>
       <h2 class="h3">Make tomorrow automatic</h2>
-      <p class="body">People who keep a habit tie it to a fixed time. Pick yours and add a daily ten minute event to your calendar.</p>
+      <p class="body">People who keep a habit tie it to a fixed time. Pick yours and add a short daily event to your calendar.</p>
       <label class="field inline"><span>Each morning at</span><input type="time" class="rTime" value="07:30"></label>
       <div class="row left"><a class="pill rG" target="_blank" rel="noopener">Add to Google Calendar</a><a class="pill rI" download="breathing-room.ics">Apple or Outlook</a></div>
       <p class="small mute rDone" hidden>Added. See you tomorrow morning.</p>
     </section>
-    <button class="primary" id="beginBtn">See today's brief</button>
+    <button class="primary" id="beginBtn">Choose today's step</button>
     <button class="pill" id="duskBtn">Dusk · wind down tonight</button>
     <details class="how" id="how">
-      <summary>How the ten minutes work</summary>
+      <summary>How the five minutes work</summary>
       <dl>
-        <div><dt>Heart, 1 min</dt><dd>A fingertip scan before and after shows what the breathing did.</dd></div>
-        <div><dt>Breathe and focus, 3 min</dt><dd>Slow breathing with your eyes on one point of light settles your body so you can think clearly.</dd></div>
-        <div><dt>Plan and brief, 3 min</dt><dd>Your goal and milestones, then three real changes in your field and what each means for you.</dd></div>
+        <div><dt>Breathe, 3 min</dt><dd>Slow breathing with your eyes on one point of light settles your body so you can think clearly.</dd></div>
+        <div><dt>Plan</dt><dd>Your 90-day goal and three milestones, with yesterday's step checked off.</dd></div>
         <div><dt>Do, 2 min</dt><dd>Pick one small step on your current milestone. Tomorrow I ask how it went.</dd></div>
+        <div><dt>Heart check, optional</dt><dd>Turn it on from the opening screen for a fingertip camera estimate before and after. Not a medical reading.</dd></div>
         <div><dt>Dusk, in the evening</dt><dd>A separate wind down before bed. The light warms and dims, your breath slows, and the sound thins out to silence.</dd></div>
       </dl>
     </details>
@@ -211,7 +212,7 @@
     <p class="small mute" id="dnStreak"></p>
     <section class="remind glass" id="dnRemind" hidden>
       <h2 class="h3">Make tomorrow automatic</h2>
-      <p class="body">People who keep a habit tie it to a fixed time. Pick yours and add a daily ten minute event to your calendar.</p>
+      <p class="body">People who keep a habit tie it to a fixed time. Pick yours and add a short daily event to your calendar.</p>
       <label class="field inline"><span>Each morning at</span><input type="time" class="rTime" value="07:30"></label>
       <div class="row left"><a class="pill rG" target="_blank" rel="noopener">Add to Google Calendar</a><a class="pill rI" download="breathing-room.ics">Apple or Outlook</a></div>
       <p class="small mute rDone" hidden>Added. See you tomorrow morning.</p>
@@ -289,7 +290,7 @@
 <section class="screen scroll" id="memory" aria-labelledby="meH" hidden>
   <div class="col">
     <h1 class="h" id="meH">What Breathing Room remembers</h1>
-    <p class="body mute">The guide uses this to shape your plan, your brief and your daily step. In this preview it is stored only in this browser.</p>
+    <p class="body mute">The guide uses this to shape your plan and your daily step. It is stored in this browser. Your goal and recent steps are sent to the AI guide when it writes for you. <a href="privacy.html" target="_blank" rel="noopener">Privacy</a></p>
     <dl class="mem" id="memProfile"></dl>
     <h2 class="h2">Your sessions</h2>
     <ul class="mem list" id="memSessions"></ul>
@@ -310,7 +311,7 @@
 
 <footer class="foot" id="foot">
   <span id="windNote">Drag to look around. Tap to light the gas.</span>
-  <span>Education only. Not medical or financial advice.</span>
+  <span>Education only. Not medical or financial advice. <a href="privacy.html" target="_blank" rel="noopener">Privacy</a> · <a href="terms.html" target="_blank" rel="noopener">Terms</a></span>
   <a href="https://findahelpline.com" target="_blank" rel="noopener">Need to talk to someone? Find a helpline</a>
 </footer>
 <noscript><p class="col">Breathing Room needs JavaScript.</p></noscript>

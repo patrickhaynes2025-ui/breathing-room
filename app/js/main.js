@@ -23,7 +23,7 @@ requestAnimationFrame(()=>{Sky.init($('#sky')).then(ok=>{if(!ok)document.body.cl
 fetch('content/know.json').then(r=>r.json()).then(k=>{KNOW=k;}).catch(()=>{});
 
 /* ---------- screens ---------- */
-const ORDER=['breathe','plan','know','do'];
+const ORDER=['breathe','plan','do'];
 function show(id){const cur=$('.screen.on');const n=$('#'+id);
   /* every other screen leaves, shown or half shown, so a redirect inside a screen can never leave two up */
   $$('.screen').forEach(s=>{if(s===n||(s.hidden&&!s.classList.contains('on')))return;s.classList.remove('on');setTimeout(()=>{if(!s.classList.contains('on'))s.hidden=true;},900);});
@@ -71,17 +71,20 @@ RENDER.setup=()=>{const p=Store.profile||{};let prof=p.profession||null;const g=
   chipGroup($('#goalEx'),GOAL_EX.map(x=>[x,x]),null,v=>{g.value=v;g.focus();g.oninput();},false);
   g.oninput=()=>{if(!prof&&goalKind(g.value)==='product'){prof='creator';chipGroup($('#profChips'),PROFS,prof,v=>{prof=v;upd();});}upd();};upd();
   $('#setupSave').onclick=()=>{const goal=g.value.trim();const changed=goal!==p.goal;
-    Store.setProfile({profession:prof,goal,sessionLength:10,...(changed?{plan:null,goalSetAt:new Date().toISOString()}:{})});Store.track('setup_done',{profession:prof});show('plan');};};
+    Store.setProfile({profession:prof,goal,sessionLength:10,...(changed?{plan:null,goalSetAt:new Date().toISOString()}:{})});Store.track('setup_done',{profession:prof});
+    /* first time: the guide drafts the plan while you take one minute to settle, so it is waiting for you */
+    if(changed&&firstRun()){planPending=Guide2.plan(goal,profLabel(prof));startFlow(60);}else show('plan');};};
 
 /* ---------- the plan, made with the guide ---------- */
-let planDraft=null;
+let planDraft=null,planPending=null;
 function drawPlan(){const ol=$('#miles');ol.textContent='';
   planDraft.milestones.forEach((m,i)=>{const li=el('li');const t=el('input');t.className='mt';t.value=m.title;t.maxLength=90;t.setAttribute('aria-label','Milestone '+(i+1));t.oninput=()=>{m.title=t.value;};
     li.append(el('span','mn','Month '+(i+1)),t,el('p','small mute',m.why));ol.append(li);});
   $('#planOk').disabled=false;}
 async function makePlan(feedback){const p=Store.profile;$('#planOk').disabled=true;$('#planRevise').disabled=true;
   $('#planStatus').textContent=feedback?'The guide is revising your plan…':'The guide is drafting your plan…';
-  const r=await Guide2.plan(p.goal,profLabel(p.profession),feedback,feedback?planDraft.milestones.map(({title,why})=>({title,why})):null);
+  let r;if(!feedback&&planPending){r=await planPending;planPending=null;}
+  else r=await Guide2.plan(p.goal,profLabel(p.profession),feedback,feedback?planDraft.milestones.map(({title,why})=>({title,why})):null);
   $('#planRevise').disabled=false;
   if(r.crisis){$('#planStatus').textContent='';crisis();return;}
   planDraft=r;drawPlan();
@@ -91,7 +94,7 @@ RENDER.plan=()=>{const p=Store.profile||{};$('#planGoal').textContent='Goal: '+p
   else{$('#miles').textContent='';makePlan();}};
 $('#planRevise').onclick=()=>{const f=$('#planAsk').value.trim();if(!f){$('#planAsk').focus();return;}score.tick();makePlan(f);$('#planAsk').value='';};
 $('#planOk').onclick=()=>{const old=(Store.profile||{}).plan;const ms=planDraft.milestones.map((m,i)=>({title:(m.title||'').trim()||'Milestone '+(i+1),why:m.why,done:old&&old.milestones[i]?old.milestones[i].done:false}));
-  Store.setProfile({planVer:2,plan:{milestones:ms,current:Math.max(0,ms.findIndex(m=>!m.done))}});Store.track('plan_set',{source:planDraft.source});score.chime();show('home');};
+  Store.setProfile({planVer:2,plan:{milestones:ms,current:Math.max(0,ms.findIndex(m=>!m.done))}});Store.track('plan_set',{source:planDraft.source});score.chime();show(Store.sessions.some(s=>s.action)?'home':'do');};
 function crisis(){const d=$('#planStatus');d.textContent='';const a=el('a',null,'find someone to talk to right now');a.href=CONFIG.HELPLINE_URL;a.target='_blank';a.rel='noopener';
   d.append(document.createTextNode('It sounds like things are heavy right now. Please '),a,document.createTextNode('. This can wait.'));}
 const curMile=()=>{const pl=(Store.profile||{}).plan;if(!pl)return null;return pl.milestones[pl.current]||pl.milestones[pl.milestones.length-1];};
@@ -113,45 +116,53 @@ RENDER.home=()=>{const p=Store.profile||{};if(!p.goal){show('setup');return;}if(
     $$('#follow [data-out]').forEach(b=>b.onclick=()=>{Store.update(fu.id,{outcome:b.dataset.out,outcomeAt:new Date().toISOString()});Learn.train(Store.sessions);Store.track('action_outcome',{outcome:b.dataset.out});score.tick(true);
       $('#follow').hidden=true;const t=$('#followThanks');t.textContent=Guide.afterOutcome(b.dataset.out);t.hidden=false;});}
   const today=Store.today();const doneToday=today&&today.action;
-  $('#beginBtn').textContent=doneToday?'Review today’s brief':'See today’s brief';
+  $('#beginBtn').textContent=doneToday?'Change today’s step':'Choose today’s step';
   /* in the evening, Dusk leads and the morning step steps back */
   {const hr=new Date().getHours(),eve=hr>=17||hr<4;$('#duskBtn').className=eve?'primary':'pill';$('#beginBtn').className=eve?'pill':'primary';
     $('#duskBtn').textContent=today&&today.duskSec?'Dusk · wind down again':'Dusk · wind down tonight';}
   const st=stats();$('#how').open=st.total<2;
   $('#streak').textContent=st.streak>1?st.streak+' days in a row':'Best with headphones.';
   const n=Store.sessions.filter(x=>x.action).length;$('#windNote').textContent=n?'Your nebula holds a cloud for each of your '+n+(n===1?' step':' steps')+'. Drag to look around it.':'Drag to look around the nebula. Tap to light the gas.';};
-$('#beginBtn').onclick=()=>{score.unlock();score.tick();session=Store.openToday();show(session.knowRead&&!session.action?'do':'know');};
+$('#beginBtn').onclick=()=>{score.unlock();score.tick();session=Store.openToday();show('do');};
 
 /* ---------- the opening and the tour ---------- */
 const TOUR=[
-  {k:'What this is',h:'Ten minutes that settle your body and move one goal forward.',b:'Breathing Room pairs a short calming practice with a daily plan. First you settle. Then you decide what to do, with a clear head.'},
-  {k:'1 · Your heart',h:'See what a few minutes does.',b:'Rest a fingertip on your phone camera for 30 seconds, before and after. You see your heart rate and how it changed. It is a camera estimate, not a medical reading.'},
-  {k:'2 · Breathe and focus',h:'Slow breath, one point of light.',b:'You breathe with a living nebula and a score that follows you. Your eyes rest on a single light, the old third eye practice. In the evening the screen warms and dims, the cue for your pineal gland to release melatonin.'},
-  {k:'3 · Your plan and brief',h:'One goal, one small step a day.',b:'Name a 90-day goal and the guide drafts a plan. Each day you get three real changes in your field, what they mean for you, and one step to take.'}];
+  {k:'What this is',h:'A five minute ritual for people working toward one big goal.',b:'Most calm apps stop at calm. Most goal apps start with pressure. Breathing Room settles you first, then helps you take one real step.'},
+  {k:'First, settle',h:'Slow breath, one point of light.',b:'Three minutes of paced breathing with a living nebula and a score that follows your breath. Slow breathing is linked with a calmer body, and a calmer body decides better.'},
+  {k:'Then, one step',h:'One goal. One small step a day.',b:'Name a 90-day goal and the guide drafts three milestones. Each day you pick one step you can finish in under half an hour. Tomorrow it asks how it went.'}];
 let tourI=0;
 const openSndUI=()=>{$('#openSnd').textContent=prefs.sound?'Sound on':'Sound off';$('#openSnd').setAttribute('aria-pressed',prefs.sound);};
 $('#openSnd').onclick=()=>{prefs.sound=!prefs.sound;savePrefs();score.setOn(prefs.sound);if(prefs.sound){score.unlock();bed();}openSndUI();};
-async function startFlow(){score.unlock();await score.resume();session=Store.openToday();Store.track('session_start',{returning:Store.sessions.length>1});startBreathe();}
+const heartUI=()=>{$('#openHeart').textContent=prefs.heart?'Heart check on':'Heart check off';$('#openHeart').setAttribute('aria-pressed',!!prefs.heart);};
+$('#openHeart').onclick=()=>{prefs.heart=!prefs.heart;savePrefs();score.tick();heartUI();};
+/* someone with no goal yet starts with the goal; everyone else starts with the breath */
+const hasGoal=()=>!!(Store.profile&&Store.profile.goal);
+const firstRun=()=>!Store.sessions.some(s=>s.breathSec);
+async function startFlow(len){score.unlock();await score.resume();B.len=len||CONFIG.BREATHE_SECONDS;session=Store.openToday();Store.track('session_start',{returning:Store.sessions.length>1});startBreathe();}
 RENDER.open=()=>{const first=!prefs.tour,p=Store.profile||{},hr=new Date().getHours(),eve=hr>=17||hr<4;
   $('#opHello').textContent=Guide.greeting();openSndUI();
-  $('#openGo').textContent=first?'Take the tour':'Begin today';$('#openSkip').hidden=!first;$('#openTour').hidden=first;$('#openPlan').hidden=!p.goal;
+  const td=Store.today(),doneT=td&&td.action;
+  if(doneT)$('#opHello').textContent='Today’s step is set: “'+td.action+'”';
+  heartUI();$('#openHeart').hidden=first||!PPG.supported();
+  $('#openGo').textContent=first?'Take the tour':doneT?'Breathe again':'Begin today';$('#openSkip').hidden=!first;$('#openTour').hidden=first;$('#openPlan').hidden=!p.goal;
   $('#openDusk').hidden=first;$('#openDusk').className=eve?'primary':'pill';$('#openGo').className=eve&&!first?'pill':'primary';};
-$('#openGo').onclick=()=>{score.unlock();score.tick();if(!prefs.tour){tourI=0;show('tour');}else startFlow();};
-$('#openSkip').onclick=()=>{prefs.tour=true;savePrefs();startFlow();};
+$('#openGo').onclick=()=>{score.unlock();score.tick();if(!prefs.tour){tourI=0;show('tour');}else if(!hasGoal())show('setup');else startFlow();};
+$('#openSkip').onclick=()=>{prefs.tour=true;savePrefs();if(!hasGoal())show('setup');else startFlow();};
 $('#openTour').onclick=()=>{score.unlock();score.tick();tourI=0;show('tour');};
 $('#openPlan').onclick=()=>{score.unlock();score.tick();show('home');};
 $('#openDusk').onclick=()=>{score.unlock();score.tick();show('duskIntro');};
 function drawTour(){const t=TOUR[tourI],c=$('#tourCard');c.classList.add('swap');
   setTimeout(()=>{$('#trK').textContent=t.k;$('#trH').textContent=t.h;$('#trB').textContent=t.b;c.classList.remove('swap');},c.dataset.ready?220:0);c.dataset.ready='1';
   const d=$('#trDots');d.textContent='';TOUR.forEach((_,i)=>d.append(el('li',i===tourI?'on':'')));
-  $('#trBack').style.visibility=tourI?'visible':'hidden';$('#trNext').textContent=tourI===TOUR.length-1?'Start with your heart':'Next';}
+  $('#trBack').style.visibility=tourI?'visible':'hidden';$('#trNext').textContent=tourI===TOUR.length-1?(hasGoal()?'Begin':'Set my goal'):'Next';}
 RENDER.tour=()=>{delete $('#tourCard').dataset.ready;drawTour();};
-const endTour=()=>{prefs.tour=true;savePrefs();Store.track('tour_done',{at:tourI});startFlow();};
+const endTour=()=>{prefs.tour=true;savePrefs();Store.track('tour_done',{at:tourI});if(!hasGoal())show('setup');else startFlow();};
 $('#trNext').onclick=()=>{score.tick(true);if(tourI<TOUR.length-1){tourI++;drawTour();}else endTour();};
 $('#trBack').onclick=()=>{score.tick();if(tourI>0){tourI--;drawTour();}};
 $('#trSkip').onclick=endTour;
 
 /* ---------- breathe ---------- */
+const BLEN=()=>B.len||CONFIG.BREATHE_SECONDS;
 const B={on:false,t:0,last:0,phase:'',phaseStart:0,raf:0,capI:0,paused:false};
 const CAPS=[[2,'Let your shoulders drop. Rest your eyes on the point of light.'],[24,'Breathe in gently through your nose as the gas draws toward the light.'],[48,'And out, slowly, a little longer than the in breath.'],[80,'Now bring your attention to the spot between your brows, as if the light sat there.'],[118,'If your mind wanders, that is fine. Come back to the light.'],[150,'A few more. Notice how you feel now.']];
 function paceText(){const per=60/prefs.pace,i=per*CONFIG.INHALE_SHARE;return 'About '+i.toFixed(1)+' seconds in, '+(per-i).toFixed(1)+' out';}
@@ -169,7 +180,8 @@ function startBreathe(){show('breathe');setPace(prefs.pace);sndUI();score.on=pre
   const m=$('#measure');m.hidden=false;$('#meter').hidden=true;$('#mStart').hidden=false;$('#mStart').textContent='Measure';$('#mAgain').hidden=true;$('#mSkip').textContent='Skip';
   $('#mH').textContent='Check your heart first?';
   $('#mBody').textContent='Rest a fingertip gently over the back camera and flash for '+CONFIG.MEASURE_SECONDS+' seconds. We compare it with the end of the session. It is a camera estimate, not a medical reading.';
-  if(!PPG.supported()){m.hidden=true;beginBreath();return;}
+  /* the heart check is opt in, from the opening screen */
+  if(!prefs.heart||!PPG.supported()){m.hidden=true;beginBreath();return;}
   $('#mStart').onclick=()=>measure('before');$('#mSkip').onclick=()=>{if(ppgAbort)ppgAbort.abort();m.hidden=true;Store.track('ppg_skip',{when:'before'});beginBreath();};}
 function drawWave(w){const c=$('#mWave');if(!c||!w||w.length<4)return;const x=c.getContext('2d');const W=c.width,H=c.height;x.clearRect(0,0,W,H);
   const n=w.length,sm=w.map((v,i)=>{let a=0,k=0;for(let j=Math.max(0,i-15);j<=Math.min(n-1,i+15);j++){a+=w[j];k++;}return v-a/k;});
@@ -204,11 +216,11 @@ function breathLoop(ms){if(!B.on)return;const now=performance.now(),dt=Math.min(
   if(B.phase==='in'){const x=Math.min(1,pt/curIns);v=-Math.cos(Math.PI*x);if(pt>=curIns){B.phase='out';B.phaseStart=B.t;onPhase('out',curOut);}}
   else{const x=Math.min(1,pt/curOut);v=Math.cos(Math.PI*x);if(pt>=curOut){B.phase='in';B.phaseStart=B.t;B.per=60/prefs.pace;onPhase('in',B.per*CONFIG.INHALE_SHARE);}}
   Sky.setBreath(v);document.documentElement.style.setProperty('--dkb',((v+1)/2).toFixed(3));
-  if(B.eve)duskLight(.5*Math.min(1,B.t/CONFIG.BREATHE_SECONDS));
-  const left=Math.max(0,CONFIG.BREATHE_SECONDS-B.t);$('#timeLeft').textContent=Math.floor(left/60)+':'+String(Math.floor(left%60)).padStart(2,'0');
-  $('#progBar').style.width=(100*B.t/CONFIG.BREATHE_SECONDS).toFixed(2)+'%';
+  if(B.eve)duskLight(.5*Math.min(1,B.t/BLEN()));
+  const left=Math.max(0,BLEN()-B.t);$('#timeLeft').textContent=Math.floor(left/60)+':'+String(Math.floor(left%60)).padStart(2,'0');
+  $('#progBar').style.width=(100*B.t/BLEN()).toFixed(2)+'%';
   if(B.capI<CAPS.length&&B.t>=CAPS[B.capI][0]){caption(CAPS[B.capI][1]);B.capI++;}
-  if(B.t>=CONFIG.BREATHE_SECONDS&&B.phase==='out'&&B.t-B.phaseStart>.5){stopBreath(true);return;}
+  if(B.t>=BLEN()&&B.phase==='out'&&B.t-B.phaseStart>.5){stopBreath(true);return;}
   B.raf=requestAnimationFrame(breathLoop);}
 function onPhase(k,dur){const c=$('#brH');c.classList.add('fade');setTimeout(()=>{c.textContent=k==='in'?'Breathe in':'Breathe out';c.classList.remove('fade');},260);
   score.phase(k,dur);try{navigator.vibrate&&matchMedia('(pointer:coarse)').matches&&navigator.vibrate(k==='in'?12:6);}catch(e){}}
@@ -257,7 +269,7 @@ RENDER.do=()=>{const p=Store.profile||{};const prof=(KNOW&&KNOW.professions[p.pr
   const fill=list=>{const box=$('#actChips');$('#doStatus').after($('#howBox'));box.textContent='';$('#howBox').hidden=true;if(!list.length)return;
     const ranked=Learn.rank(list,Store.sessions,{mile:mi});
     ranked.forEach(({s:x,p:pr},i)=>{const b=el('button','chip step');b.type='button';b.setAttribute('role','radio');b.setAttribute('aria-checked','false');
-      b.append(el('span','st',x.step));const meta=el('span','meta',(x.minutes||20)+' min · '+Math.round(pr*100)+(Learn.n<3?'% chance you finish (early guess)':'% chance you finish'));if(i===0&&list.length>1)meta.prepend(el('b',null,'Best fit today · '));b.append(meta);
+      b.append(el('span','st',x.step));const meta=el('span','meta','About '+(x.minutes||20)+' min');if(i===0&&list.length>1&&Learn.n>=5)meta.prepend(el('b',null,'Fits how you work · '));b.append(meta);
       b.onclick=()=>{box.querySelectorAll('.chip').forEach(c=>c.setAttribute('aria-checked','false'));b.setAttribute('aria-checked','true');act=x;$('#actOwn').value='';score.tick();b.after($('#howBox'));showHow($('#howBox'),x);upd();};box.append(b);});};
   const history=Store.sessions.filter(x=>x.action&&x.day!==dayKey()).slice(-4);
   let more=0;
@@ -265,8 +277,8 @@ RENDER.do=()=>{const p=Store.profile||{};const prof=(KNOW&&KNOW.professions[p.pr
     if(!feedback)fill([]);
     const r=m?await Guide2.steps(p.goal,P.label,m,P.items,history,feedback,Learn.brief(Store.sessions)+(Learn.returnOdds(Store.sessions)<.45?' They have missed a few days: keep every step to 10 minutes or less so coming back is easy.':'')):null;$('#doMore').disabled=false;
     if(r&&r.crisis){$('#doStatus').textContent='';const a=el('a',null,'find someone to talk to right now');a.href=CONFIG.HELPLINE_URL;a.target='_blank';a.rel='noopener';$('#doStatus').append(document.createTextNode('It sounds like things are heavy. Please '),a,document.createTextNode('.'));return;}
-    if(r){fill(r.steps);$('#doStatus').textContent='Ranked by how likely you are to finish each one. Tap a step to see how to do it well.';}
-    else{fill(templateSteps(p.goal,mi,feedback?++more:0));$('#doStatus').textContent='Starter steps for this milestone, ranked for you. Tap one to see how to do it well. The guide could not be reached, so write your own below if none fit.';}}
+    if(r){fill(r.steps);$('#doStatus').textContent='Tap a step to see how to do it well.';}
+    else{fill(templateSteps(p.goal,mi,feedback?++more:0));$('#doStatus').textContent='Starter steps for this milestone. Tap one to see how to do it well. The guide could not be reached, so write your own below if none fit.';}}
   suggest();
   chipGroup($('#intChips'),INTENTS.map(i=>[i,i]),null,v=>{intent=v;upd();});
   $('#doAsk').value='';$('#doMore').onclick=()=>{score.tick();suggest($('#doAsk').value.trim()||'Different options, smaller and more concrete.');};

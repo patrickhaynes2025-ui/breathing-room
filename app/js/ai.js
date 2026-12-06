@@ -4,17 +4,18 @@
 let samplerP=null;
 function sampler(){if(!samplerP)samplerP=(window.claude&&window.claude.use?window.claude.use('sample').catch(()=>null):Promise.resolve(null));return samplerP;}
 let disabled=false;
-const RULES=`You are the guide inside Breathing Room, a 10 minute morning habit that helps a working professional move one 90-day goal forward each day.
+const RULES=`You are the guide inside Breathing Room, a short daily ritual: settle with slow breathing, then take one step toward a 90-day goal.
 Voice: warm, plain, specific, short sentences. Never use em dashes. Sentence case.
 Hard rules: no medical advice; no personal financial or investment advice (money ideas are education: a fact, a question to ask, a habit); no guaranteed outcomes; never invent facts, statistics or sources.
 If the person's text mentions crisis, self-harm or being unsafe, reply with JSON {"crisis":true} only.`;
 import {CONFIG} from './config.js';
 /* outside the Claude preview, the live site's own server route asks Claude with the server's key */
 let routeOff=!(location.protocol==='https:'||location.hostname==='localhost')||!CONFIG.GUIDE_ROUTE;
-async function viaRoute(prompt,tier){if(routeOff)return null;
-  try{const r=await fetch(CONFIG.GUIDE_ROUTE,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({prompt,tier})});
+/* the live route takes only the facts (kind and fields). The server writes the prompt itself, so the route cannot be used as a general AI endpoint. */
+async function viaRoute(kind,data,tier){if(routeOff||!kind)return null;
+  try{const r=await fetch(CONFIG.GUIDE_ROUTE,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({kind,data,tier})});
     if(r.status===404||r.status===503||r.status===405){routeOff=true;return null;}if(!r.ok)return null;const j=await r.json();return j.value??null;}catch(e){return null;}}
-async function ask(prompt,{tier='default',fresh=false}={}){if(disabled)return null;const s=await sampler();if(!s)return viaRoute(prompt,tier);
+async function ask(prompt,{tier='default',fresh=false,kind=null,data=null}={}){if(disabled)return null;const s=await sampler();if(!s)return viaRoute(kind,data,tier);
   try{return await s.json(RULES+'\n\n'+prompt,{modelTier:tier,cache:fresh?false:{gcTime:6*3600e3}});}
   catch(e){if(['not_granted','sampling_disabled','not_declared','capability_disabled','capability_removed'].includes(e&&e.code))disabled=true;console.warn('guide',e&&e.code);return null;}}
 const clean=s=>String(s||'').replace(/—|–/g,', ').replace(/\s+/g,' ').trim();
@@ -105,7 +106,7 @@ export const Guide2={
 ${current?'Their current plan: '+JSON.stringify(current)+'\nTheir feedback on it: "'+feedback+'"\nRevise the plan to reflect the feedback.':'Draft a plan.'}
 Read the goal literally. If it is about building, making or selling something, the milestones are about building and selling it, not about their job. Their field only adds context.
 A plan is exactly 3 milestones in order, each reachable in about a month, each a concrete outcome (not an activity), under 9 words, plus one sentence "why" under 22 words saying how it moves the goal.
-Reply with only JSON: {"milestones":[{"title":"...","why":"..."},{"title":"...","why":"..."},{"title":"...","why":"..."}]}`,{fresh:!!feedback});
+Reply with only JSON: {"milestones":[{"title":"...","why":"..."},{"title":"...","why":"..."},{"title":"...","why":"..."}]}`,{fresh:!!feedback,kind:'plan',data:{goal,field,feedback,current}});
     if(r&&r.crisis)return {crisis:true};
     if(r&&Array.isArray(r.milestones)&&r.milestones.length>=3)return {source:'claude',milestones:r.milestones.slice(0,3).map(m=>({title:clean(m.title).slice(0,90),why:clean(m.why).slice(0,200)}))};
     return templatePlan(goal);},
@@ -122,12 +123,11 @@ Reply with only a JSON array of ${items.length} strings, in order.`,{tier:'quick
     const r=await ask(`The person's 90-day goal: "${goal}". Their field: ${field}.
 Current milestone: "${milestone.title}" (${milestone.why}).
 Recent steps and how they went: ${history.length?history.map(h=>'"'+h.action+'": '+(h.outcome||'no answer yet')).join('; '):'none yet'}.
-Today's news items: ${items.map(it=>it.what).join(' | ')}
 ${feedback?'They asked for something different: "'+feedback+'"':''}
 ${learned||''}
-Suggest exactly 3 different steps for today that move this milestone forward. Each must be doable in 10 to 30 minutes today, start with a verb, be under 14 words, and directly advance this goal and milestone (not general career advice). Use a news item only if it truly helps this goal. If a recent step was "not yet", make one option a smaller version of it.
+Suggest exactly 3 different steps for today that move this milestone forward. Each must be doable in 10 to 30 minutes today, start with a verb, be under 14 words, and directly advance this goal and milestone (not general career advice). If a recent step was "not yet", make one option a smaller version of it.
 For each step also give direction so they do it well: "done" is what finished looks like (under 16 words); "how" is exactly 3 short concrete actions in order (each under 16 words); "tip" is one tip for the best result from people who do this well (under 24 words, no invented statistics); "minutes" is a whole number.
-Reply with only JSON: {"steps":[{"step":"...","minutes":20,"done":"...","how":["...","...","..."],"tip":"..."},{...},{...}]}`,{fresh:!!feedback});
+Reply with only JSON: {"steps":[{"step":"...","minutes":20,"done":"...","how":["...","...","..."],"tip":"..."},{...},{...}]}`,{fresh:!!feedback,kind:'steps',data:{goal,field,milestone:{title:milestone.title,why:milestone.why},history:history.map(h=>({action:h.action,outcome:h.outcome||''})),feedback,learned}});
     if(r&&r.crisis)return {crisis:true};
     if(r&&Array.isArray(r.steps)&&r.steps.length)return {source:'claude',steps:r.steps.slice(0,3).map(x=>typeof x==='string'?withHow(goal,clean(x)):{step:clean(x.step),minutes:Math.min(45,Math.max(5,parseInt(x.minutes)||20)),done:clean(x.done),how:(Array.isArray(x.how)?x.how:[]).slice(0,4).map(clean).filter(Boolean),tip:clean(x.tip)}).filter(x=>x.step)};
     return null;}

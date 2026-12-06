@@ -283,3 +283,9 @@ body[data-screen="open"] .veil{opacity:.28}
 #open .opener{text-shadow:0 1px 18px rgba(2,5,7,.9);gap:16px}
 #open .opener .primary{text-shadow:none}
 #opH{max-width:17ch}
+
+/* one promise: settle, then one step. The first run is goal, one minute of breath, plan, first step. */
+body[data-screen="setup"] .steps{display:none}
+.mark{min-height:44px}
+.tourcard{max-height:calc(100dvh - 200px);overflow:auto}
+.foot span a{color:inherit}

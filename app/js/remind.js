@@ -7,8 +7,8 @@ const inPreview=()=>!!(window.claude&&window.claude.use)||/claude\.ai|claudeuser
 export const appUrl=()=>CONFIG.APP_URL||(inPreview()?CONFIG.PREVIEW_URL:location.origin+location.pathname);
 function nextStart(time){const [h,m]=time.split(':').map(Number);const d=new Date();d.setHours(h,m,0,0);if(d<=new Date())d.setDate(d.getDate()+1);return d;}
 const stamp=d=>d.getFullYear()+pad(d.getMonth()+1)+pad(d.getDate())+'T'+pad(d.getHours())+pad(d.getMinutes())+'00';
-function text(goal){return {title:'Breathing Room: ten minutes toward your goal',
-  details:'Breathe for three minutes, see what changed, take one step'+(goal?' toward: '+goal:'')+'.\n\nOpen: '+appUrl()};}
+function text(goal){return {title:'Breathing Room: settle, then one step',
+  details:'Breathe for three minutes, then take one step'+(goal?' toward: '+goal:'')+'.\n\nOpen: '+appUrl()};}
 export const Remind={
   googleUrl(time,goal){const s=nextStart(time),e=new Date(s.getTime()+10*60000);const t=text(goal);
     const q=new URLSearchParams({action:'TEMPLATE',text:t.title,details:t.details,dates:stamp(s)+'/'+stamp(e),ctz:Intl.DateTimeFormat().resolvedOptions().timeZone||'',recur:'RRULE:FREQ=DAILY'});

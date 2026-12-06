@@ -1,2 +1,2 @@
-{"name":"Breathing Room","short_name":"Breathing Room","description":"A ten minute morning ritual: breathe, know, do.","start_url":"./","scope":"./","display":"standalone","orientation":"portrait","background_color":"#04080B","theme_color":"#04080B",
+{"name":"Breathing Room","short_name":"Breathing Room","description":"A five minute ritual: settle, then take one real step toward your goal.","start_url":"./","scope":"./","display":"standalone","orientation":"portrait","background_color":"#04080B","theme_color":"#04080B",
  "icons":[{"src":"icons/icon-192.png","sizes":"192x192","type":"image/png"},{"src":"icons/icon-512.png","sizes":"512x512","type":"image/png"},{"src":"icons/icon-512-maskable.png","sizes":"512x512","type":"image/png","purpose":"maskable"}]}

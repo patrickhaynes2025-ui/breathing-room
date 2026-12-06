@@ -1,6 +1,6 @@
 # Breathing Room v0.1
 
-A ten minute ritual, phone first. It opens on the nebula and its score, then runs in this order: a first-visit tour, a heart rate check, Breathe and focus (3 min), your goal and plan, the daily brief (3 min) and one step to Do (2 min). Dusk is a separate evening wind down, and there is a weekly review.
+A five minute ritual for people working toward one big goal: settle, then take one real step. It opens on the nebula and its score. First visit: a short tour, the goal, one minute of breathing, the plan, the first step. Every day after: Breathe (3 min), Plan, Do (2 min). The heart check is optional, Dusk is a separate evening wind down, and there is a weekly review. The sample news brief is no longer part of the flow. The guide route (api/guide.js) writes its own prompts from a kind and a few fields, checks the caller and limits overuse.
 The visual is the breath nebula (app/js/nebula.js): a ray-marched 3D gas volume with a light at its core. The earlier Liquid Sky version is kept in app/js/sky.js but no longer used.
 
 ## Run it
