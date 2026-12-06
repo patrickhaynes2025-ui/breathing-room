@@ -406,5 +406,7 @@ if(qs.has('demo')){Guide.seedDemo(Store);Learn.train(Store.sessions);}
 score.on=prefs.sound;
 /* people who already have a goal have met the app, so they are not walked through the tour unasked */
 if(prefs.tour==null&&Store.profile&&Store.profile.goal){prefs.tour=true;savePrefs();}
+/* a link ending in #tour replays the first visit opening and tour without touching saved data */
+if(location.hash==='#tour')prefs.tour=false;
 show(location.hash==='#dusk'?'duskIntro':'open');
 Store.track('open',{day:dayKey(),returning:Store.sessions.length>0});
