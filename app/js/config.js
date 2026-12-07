@@ -1,7 +1,7 @@
 /* One place for everything that changes between environments. */
 export const CONFIG = {
   /* The guide's model. Upgrading is this one line. Used by the server route (see ../server/), never called from the browser. */
-  GUIDE_MODEL: 'claude-opus-5-5',
+  GUIDE_MODEL: 'claude-sonnet-5-5',
   /* Breath pacing, breaths per minute. Resonance breathing is usually near 5.5 to 6. */
   PACE_DEFAULT: 5.5, PACE_MIN: 4.5, PACE_MAX: 6.5,
   /* Share of each breath spent breathing in. A guess: 4 parts in, 6 parts out, a common resonance pattern. */
@@ -15,5 +15,11 @@ export const CONFIG = {
   APP_URL: 'https://breathing-room-five.vercel.app',
   PREVIEW_URL: 'https://claude.ai/artifact/Vg9siHZYCaKieeoktATnHw',
   /* Server route for the guide on the live site (Vercel function in ../api/guide.js). */
-  GUIDE_ROUTE: '/api/guide'
+  GUIDE_ROUTE: '/api/guide',
+  /* Anonymous usage counts (js/events.js), sent to the br_events table. Set to false to switch them off. */
+  EVENTS: true, APP_V: '0.5.0',
+  /* The price the app asks about after a person's third step, in dollars a month. */
+  PRICE_MONTH: 9,
+  /* A payment link (for example a Stripe Payment Link with a 7-day trial). Empty: the app only asks, it does not sell. */
+  CHECKOUT_URL: ''
 };

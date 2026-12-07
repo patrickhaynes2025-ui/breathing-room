@@ -26,7 +26,9 @@ Camera heart rate needs HTTPS or localhost, and works best on a phone with a rea
 | Memory screen: see, forget, export, delete everything | Live. |
 | Guide voice | Plan, goal lines and steps by Claude in the preview (js/ai.js); greetings are hand-written lines (js/guide.js). Claude prompt drafted in server/guide-prompt.md. |
 | Narrator | Captions only. Voice needs ElevenLabs credits. |
-| Accounts, Supabase, magic link, Vercel, Analytics | Not built. Schema drafted in server/schema.sql. Events are logged on device and forwarded to Vercel Analytics if present. |
+| Accounts (optional, email link) | Live, one row per person in `br_state` (server/br_state.sql). |
+| Usage counts | Live in the app (js/events.js): anonymous events go to the `br_events` table once server/br_events.sql has been run in Supabase. Read results with `select * from br_summary;`. Tag a tester or channel with a link ending in `?t=name`. |
+| Price question | After a third step the done screen asks once whether the person would pay `PRICE_MONTH` (config.js). Set `CHECKOUT_URL` to a payment link to sell. |
 | Nightly claim check, weekly self-review | Not built. Table drafted (brief_checks). |
 | WAV stems, walkthrough video | Not done. |
 

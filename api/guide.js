@@ -6,7 +6,10 @@
 import Anthropic from "@anthropic-ai/sdk";
 
 const client = new Anthropic();
-const MODEL = process.env.GUIDE_MODEL || "claude-opus-5-5";
+/* Sonnet writes the plan and the daily steps: about half the price of Opus and faster, and the app
+   asks for the steps ahead of time so they are waiting. If the chosen model is refused, Opus answers. */
+const MODEL = process.env.GUIDE_MODEL || "claude-sonnet-5-5";
+const BACKUP = "claude-opus-5-5";
 const RULES = `You are the guide inside Breathing Room, a short daily ritual: settle with slow breathing, then take one step toward a 90-day goal.
 Voice: warm, plain, specific, short sentences. Never use em dashes. Sentence case.
 Hard rules: no medical advice; no personal financial or investment advice (money ideas are education: a fact, a question to ask, a habit); no guaranteed outcomes; never invent facts, statistics or sources.
@@ -79,16 +82,18 @@ export default async function handler(req, res) {
   const ip = String(req.headers["x-forwarded-for"] || "").split(",")[0].trim() || "unknown";
   if (!allow(ip)) return res.status(429).json({ error: "rate_limited" });
   try {
-    const response = await client.messages.create({
-      model: MODEL,
-      max_tokens: 4000,
-      system: RULES,
-      output_config: { effort: tier === "quick" ? "low" : "medium" },
-      messages: [{ role: "user", content: prompt }],
-    });
+    const effort = tier === "quick" || kind === "steps" ? "low" : "medium";
+    const call = (model) => client.messages.create({ model, max_tokens: 3000, system: RULES, output_config: { effort }, messages: [{ role: "user", content: prompt }] });
+    let model = MODEL, response;
+    try { response = await call(model); }
+    catch (error) {
+      /* a model name or setting this account cannot use: answer with the backup rather than fail */
+      if (model !== BACKUP && error instanceof Anthropic.APIError && [400, 403, 404].includes(error.status)) { model = BACKUP; response = await call(model); }
+      else throw error;
+    }
     if (response.stop_reason === "refusal") return res.status(200).json({ value: null, refusal: true });
     const text = response.content.filter((b) => b.type === "text").map((b) => b.text).join("");
-    return res.status(200).json({ value: json(text) });
+    return res.status(200).json({ value: json(text), model });
   } catch (error) {
     if (error instanceof Anthropic.RateLimitError) return res.status(429).json({ error: "rate_limited" });
     if (error instanceof Anthropic.APIError) return res.status(502).json({ error: "upstream", status: error.status });
