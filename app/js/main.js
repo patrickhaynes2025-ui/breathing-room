@@ -8,7 +8,9 @@ import {Guide2,goalKind,templateSteps,withHow} from './ai.js';
 import {Learn} from './learn.js';
 import {Remind} from './remind.js';
 import {Sync} from './sync.js';
+import {Events} from './events.js';
 Learn.train(Store.sessions);
+Events.init();
 
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e;};
@@ -74,10 +76,21 @@ RENDER.setup=()=>{const p=Store.profile||{};let prof=p.profession||null;const g=
   $('#setupSave').onclick=()=>{const goal=g.value.trim();const changed=goal!==p.goal;
     Store.setProfile({profession:prof,goal,sessionLength:10,...(changed?{plan:null,goalSetAt:new Date().toISOString()}:{})});Store.track('setup_done',{profession:prof});
     /* first time: the guide drafts the plan while you take one minute to settle, so it is waiting for you */
-    if(changed&&firstRun()){planPending=Guide2.plan(goal,profLabel(prof));startFlow(60);}else show('plan');};};
+    if(changed&&firstRun()){planPending=timed('plan',Guide2.plan(goal,profLabel(prof))).then(r=>{if(r&&r.source==='claude'&&r.milestones&&r.milestones[0])stepsAhead(r.milestones[0]);return r;});startFlow(60);}else show('plan');};};
 
 /* ---------- the plan, made with the guide ---------- */
 let planDraft=null,planPending=null;
+/* how long the guide took and whether it answered, for the usage counts */
+const timed=(kind,pr)=>{const t=performance.now();return pr.then(r=>{Store.track('guide',{kind,ms:Math.round(performance.now()-t),source:(r&&r.source)||'none'});return r;});};
+/* Today's steps are asked for ahead of time, while the person breathes, so they are waiting on the Do screen. */
+let stepsPending=null;
+function stepsCtx(){const p=Store.profile||{};const prof=(KNOW&&KNOW.professions[p.profession])?p.profession:'any';const P=KNOW?KNOW.professions[prof]:{items:[],actions:[],label:''};
+  const pl=p.plan;const m=pl?(pl.milestones[pl.current]||pl.milestones[pl.milestones.length-1]):null;
+  return {p,P,m,mi:pl?pl.current:0,history:Store.sessions.filter(x=>x.action&&x.day!==dayKey()).slice(-4)};}
+const stepsKey=m=>(m&&m.title||'')+'|'+dayKey();
+function askSteps(feedback,mile){const c=stepsCtx();const m=mile||c.m;if(!m||!c.p.goal)return Promise.resolve(null);
+  return timed('steps',Guide2.steps(c.p.goal,c.P.label,m,c.P.items,c.history,feedback,Learn.brief(Store.sessions)+(Learn.returnOdds(Store.sessions)<.45?' They have missed a few days: keep every step to 10 minutes or less so coming back is easy.':'')));}
+function stepsAhead(mile){const m=mile||stepsCtx().m;const td=Store.today();if(!m||(td&&td.action))return;const key=stepsKey(m);if(stepsPending&&stepsPending.key===key)return;stepsPending={key,p:askSteps(null,m)};}
 function drawPlan(){const ol=$('#miles');ol.textContent='';
   planDraft.milestones.forEach((m,i)=>{const li=el('li');const t=el('input');t.className='mt';t.value=m.title;t.maxLength=90;t.setAttribute('aria-label','Milestone '+(i+1));t.oninput=()=>{m.title=t.value;};
     li.append(el('span','mn','Month '+(i+1)),t,el('p','small mute',m.why));ol.append(li);});
@@ -85,7 +98,7 @@ function drawPlan(){const ol=$('#miles');ol.textContent='';
 async function makePlan(feedback){const p=Store.profile;$('#planOk').disabled=true;$('#planRevise').disabled=true;
   $('#planStatus').textContent=feedback?'The guide is revising your plan…':'The guide is drafting your plan…';
   let r;if(!feedback&&planPending){r=await planPending;planPending=null;}
-  else r=await Guide2.plan(p.goal,profLabel(p.profession),feedback,feedback?planDraft.milestones.map(({title,why})=>({title,why})):null);
+  else r=await timed('plan',Guide2.plan(p.goal,profLabel(p.profession),feedback,feedback?planDraft.milestones.map(({title,why})=>({title,why})):null));
   $('#planRevise').disabled=false;
   if(r.crisis){$('#planStatus').textContent='';crisis();return;}
   planDraft=r;drawPlan();
@@ -119,7 +132,7 @@ RENDER.home=()=>{const p=Store.profile||{};if(!p.goal){show('setup');return;}if(
   const today=Store.today();const doneToday=today&&today.action;
   $('#beginBtn').textContent=doneToday?'Change today’s step':'Choose today’s step';
   /* in the evening, Dusk leads and the morning step steps back */
-  {const hr=new Date().getHours(),eve=hr>=17||hr<4;$('#duskBtn').className=eve?'primary':'pill';$('#beginBtn').className=eve?'pill':'primary';
+  {const hr=new Date().getHours(),eve=hr>=17||hr<4;const dl=eve&&doneToday;$('#duskBtn').className=dl?'primary':'pill';$('#beginBtn').className=dl?'pill':'primary';
     $('#duskBtn').textContent=today&&today.duskSec?'Dusk · wind down again':'Dusk · wind down tonight';}
   const st=stats();$('#how').open=st.total<2;
   $('#streak').textContent=st.streak>1?st.streak+' days in a row':'Best with headphones.';
@@ -139,16 +152,22 @@ $('#openHeart').onclick=()=>{prefs.heart=!prefs.heart;savePrefs();score.tick();h
 /* someone with no goal yet starts with the goal; everyone else starts with the breath */
 const hasGoal=()=>!!(Store.profile&&Store.profile.goal);
 const firstRun=()=>!Store.sessions.some(s=>s.breathSec);
-async function startFlow(len){score.unlock();await score.resume();B.len=len||CONFIG.BREATHE_SECONDS;session=Store.openToday();Store.track('session_start',{returning:Store.sessions.length>1});startBreathe();}
+async function startFlow(len){score.unlock();await score.resume();B.len=len||CONFIG.BREATHE_SECONDS;session=Store.openToday();Store.track('session_start',{returning:Store.sessions.length>1});stepsAhead();startBreathe();}
 RENDER.open=()=>{const first=!prefs.tour,p=Store.profile||{},hr=new Date().getHours(),eve=hr>=17||hr<4;
   $('#opHello').textContent=Guide.greeting();openSndUI();
   const td=Store.today(),doneT=td&&td.action;
-  if(doneT)$('#opHello').textContent='Today’s step is set: “'+td.action+'”';
+  if(doneT)$('#opHello').textContent=td.outcome==='done'?'Done today: “'+td.action+'”':'Today’s step is set: “'+td.action+'”';
   heartUI();$('#openHeart').hidden=first||!PPG.supported();
-  $('#openGo').textContent=first?'Take the tour':doneT?'Breathe again':'Begin today';$('#openSkip').hidden=!first;$('#openTour').hidden=first;$('#openPlan').hidden=!p.goal;
-  $('#openDusk').hidden=first;$('#openDusk').className=eve?'primary':'pill';$('#openGo').className=eve&&!first?'pill':'primary';};
-$('#openGo').onclick=()=>{score.unlock();score.tick();if(!prefs.tour){tourI=0;show('tour');}else if(!hasGoal())show('setup');else startFlow();};
-$('#openSkip').onclick=()=>{prefs.tour=true;savePrefs();if(!hasGoal())show('setup');else startFlow();};
+  /* a first visit leads straight to the goal; the tour is there for anyone who wants it first */
+  $('#opSub').hidden=!first;
+  $('#openGo').textContent=first?(p.goal?'Begin':'Start with your goal'):doneT?'Breathe again':'Begin today';$('#openSkip').hidden=!first;$('#openTour').hidden=first;$('#openPlan').hidden=!p.goal;
+  /* the same day: one tap to say today's step is done */
+  $('#openDone').hidden=!(doneT&&!td.outcome);
+  /* Dusk only leads in the evening once today's step is set */
+  const dl=eve&&doneT&&!first;$('#openDusk').hidden=first;$('#openDusk').className=dl?'primary':'pill';$('#openGo').className=dl?'pill':'primary';};
+$('#openGo').onclick=()=>{score.unlock();score.tick();if(!prefs.tour){prefs.tour=true;savePrefs();Store.track('start_direct');}if(!hasGoal())show('setup');else startFlow();};
+$('#openSkip').onclick=()=>{score.unlock();score.tick();tourI=0;show('tour');};
+$('#openDone').onclick=()=>{const td=Store.today();if(!td||!td.action)return;Store.update(td.id,{outcome:'done',outcomeAt:new Date().toISOString()});Learn.train(Store.sessions);Store.track('action_outcome',{outcome:'done',same_day:true});score.chime();RENDER.open();};
 $('#openTour').onclick=()=>{score.unlock();score.tick();tourI=0;show('tour');};
 $('#openPlan').onclick=()=>{score.unlock();score.tick();show('home');};
 $('#openDusk').onclick=()=>{score.unlock();score.tick();show('duskIntro');};
@@ -205,10 +224,12 @@ async function measure(when){const m=$('#measure');$('#meter').hidden=false;$('#
 function beginBreath(){$('#pacer').hidden=false;$('#brPoint').hidden=false;$('#brfoot').style.visibility='visible';
   /* by day the light stays bright; from early evening the painting warms and dims a little as you breathe */
   {const hr=new Date().getHours();B.eve=hr>=18||hr<4;document.body.classList.toggle('eve',B.eve);duskLight(0);}
-  score.start();B.on=true;B.t=0;B.last=performance.now();B.phase='';B.capI=0;
+  score.start();B.on=true;B.t=0;B.last=performance.now();B.phase='';B.capI=0;B.fpsN=0;B.fpsT=performance.now();B.fpsSent=false;
   try{navigator.wakeLock&&navigator.wakeLock.request('screen').then(l=>{B.lock=l;}).catch(()=>{});}catch(e){}
   cancelAnimationFrame(B.raf);B.raf=requestAnimationFrame(breathLoop);}
 function breathLoop(ms){if(!B.on)return;const now=performance.now(),dt=Math.min(.1,(now-B.last)/1000);B.last=now;if(!document.hidden)B.t+=dt;
+  /* how smoothly the nebula runs on this phone, measured over the first ten seconds */
+  if(!B.fpsSent&&!document.hidden){B.fpsN++;if(now-B.fpsT>=10000){B.fpsSent=true;Store.track('fps',{fps:Math.round(B.fpsN/((now-B.fpsT)/1000)),dpr:Math.round((devicePixelRatio||1)*10)/10,w:innerWidth});}}
   const per=60/prefs.pace,ins=per*CONFIG.INHALE_SHARE;
   /* the phase clock restarts on each breath so changing pace never jumps */
   if(B.phase===''){B.phase='in';B.phaseStart=B.t;B.per=per;onPhase('in',ins);}
@@ -276,7 +297,8 @@ RENDER.do=()=>{const p=Store.profile||{};const prof=(KNOW&&KNOW.professions[p.pr
   let more=0;
   async function suggest(feedback){act=null;upd();$('#doMore').disabled=true;$('#doStatus').textContent=feedback?'The guide is finding other steps…':'The guide is picking steps for today…';
     if(!feedback)fill([]);
-    const r=m?await Guide2.steps(p.goal,P.label,m,P.items,history,feedback,Learn.brief(Store.sessions)+(Learn.returnOdds(Store.sessions)<.45?' They have missed a few days: keep every step to 10 minutes or less so coming back is easy.':'')):null;$('#doMore').disabled=false;
+    const ahead=!feedback&&stepsPending&&stepsPending.key===stepsKey(m)?stepsPending.p:null;stepsPending=null;
+    const r=m?await (ahead||askSteps(feedback,m)):null;$('#doMore').disabled=false;
     if(r&&r.crisis){$('#doStatus').textContent='';const a=el('a',null,'find someone to talk to right now');a.href=CONFIG.HELPLINE_URL;a.target='_blank';a.rel='noopener';$('#doStatus').append(document.createTextNode('It sounds like things are heavy. Please '),a,document.createTextNode('.'));return;}
     if(r){fill(r.steps);$('#doStatus').textContent='Tap a step to see how to do it well.';}
     else{fill(templateSteps(p.goal,mi,feedback?++more:0));$('#doStatus').textContent='Starter steps for this milestone. Tap one to see how to do it well. The guide could not be reached, so write your own below if none fit.';}}
@@ -287,8 +309,16 @@ RENDER.do=()=>{const p=Store.profile||{};const prof=(KNOW&&KNOW.professions[p.pr
   $('#doSave').onclick=()=>{const own=$('#actOwn').value.trim();const x=own?withHow(p.goal,own):act;const a=x.step;if(!session)session=Store.openToday();
     Store.update(session.id,{action:a,how:{done:x.done,how:x.how,tip:x.tip,minutes:x.minutes},predicted:Math.round(Learn.predict(a,Store.sessions,{mile:mi,own:!!own})*100)/100,actionOwn:!!$('#actOwn').value.trim(),intention:intent,mile:mi,finishedAt:new Date().toISOString()});Store.track('action_set',{own:!!$('#actOwn').value.trim()});
     score.chime();syncMem();Sky.welcome(Store.sessions.filter(x=>x.action).length-1);show('done');};};
-RENDER.done=()=>{$('#dnKeep').hidden=!Sync.available||!!Sync.user;remindCard($('#dnRemind'));const s=Store.today();$('#dnBody').textContent=Guide.closing(s);if(s&&s.how)showHow($('#dnHow'),{step:s.action,...s.how},'Your step, and how to do it well');else $('#dnHow').hidden=true;const st=stats();$('#dnStreak').textContent=st.streak>1?st.streak+' days in a row':'Day one. Come back tomorrow.';};
+RENDER.done=()=>{$('#dnKeep').hidden=!Sync.available||!!Sync.user;payCard();remindCard($('#dnRemind'));const s=Store.today();$('#dnBody').textContent=Guide.closing(s);if(s&&s.how)showHow($('#dnHow'),{step:s.action,...s.how},'Your step, and how to do it well');else $('#dnHow').hidden=true;const st=stats();$('#dnStreak').textContent=st.streak>1?st.streak+' days in a row':'Day one. Come back tomorrow.';};
 $('#dnHome').onclick=()=>{bed();show('open');};
+/* After a third step, ask once what this is worth. Stated intent runs higher than real payment, so it is a ceiling, not a forecast. */
+function payCard(){const box=$('#dnPay');const n=Store.sessions.filter(x=>x.action).length;
+  if(prefs.pay||n<3){box.hidden=true;return;}box.hidden=false;const price=CONFIG.PRICE_MONTH;
+  $('#payQ').textContent='Breathing Room is free while it is being tested. If it cost $'+price+' a month after a free week, would you keep using it?';
+  $('#payThanks').hidden=true;box.querySelector('[role=group]').hidden=false;
+  box.querySelectorAll('[data-pay]').forEach(b=>b.onclick=()=>{const a=b.dataset.pay;prefs.pay={answer:a,at:new Date().toISOString()};savePrefs();Store.track('pay_intent',{answer:a,price,steps:n});score.tick(true);
+    box.querySelector('[role=group]').hidden=true;const t=$('#payThanks');t.textContent='Thank you. An honest answer helps decide what this becomes.';t.hidden=false;
+    if(a==='yes'&&CONFIG.CHECKOUT_URL){const l=el('a','pill','Start the free week');l.href=CONFIG.CHECKOUT_URL;l.target='_blank';l.rel='noopener';l.onclick=()=>Store.track('checkout_open',{price});t.after(l);}});}
 
 /* ---------- dusk: the evening session ----------
    One arc from lit to dark. Over the session the whole painting is multiplied toward amber and then
@@ -357,7 +387,7 @@ $('#rsCancel').onclick=()=>sheet(false);
 $('#resetSheet').onclick=e=>{if(e.target===$('#resetSheet'))sheet(false);};
 addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#resetSheet').hidden)sheet(false);});
 $('#rsToday').onclick=()=>{haltSession();const t=Store.today();if(t)Store.removeSession(t.id);syncMem();Learn.train(Store.sessions);Store.track('restart_today');sheet(false);show('open');};
-$('#rsAll').onclick=()=>{haltSession();Sync.wipeRemote();Store.wipe();Sky.setMemories([]);try{localStorage.removeItem('br.prefs');}catch(e){}delete prefs.reminder;delete prefs.tour;Learn.train(Store.sessions);sheet(false);show('open');};
+$('#rsAll').onclick=()=>{haltSession();Sync.wipeRemote();Store.wipe();Events.forget();Sky.setMemories([]);try{localStorage.removeItem('br.prefs');}catch(e){}delete prefs.reminder;delete prefs.tour;delete prefs.pay;delete prefs.signed;Learn.train(Store.sessions);sheet(false);show('open');};
 
 /* ---------- optional account ----------
    Signing in saves the goal, plan and history to the person's account so they survive a new phone
@@ -370,7 +400,7 @@ $('#acctForm').onsubmit=async e=>{e.preventDefault();const em=$('#acctEmail').va
   const r=await Sync.signIn(em);$('#acctSend').disabled=false;$('#acctStatus').textContent=r.ok?'Check your email for a sign-in link, and open it on this device.':r.message;};
 $('#acctOut').onclick=async()=>{score.tick();await Sync.signOut();$('#acctStatus').textContent='Signed out. Your progress is still on this device.';acctUI();};
 $('#dnKeep').onclick=()=>{score.tick();show('memory');};
-Sync.onChange(kind=>{acctUI();if(kind==='auth'&&Sync.user)$('#acctStatus').textContent='';
+Sync.onChange(kind=>{acctUI();if(kind==='auth'&&Sync.user){$('#acctStatus').textContent='';if(!prefs.signed){prefs.signed=true;savePrefs();Store.track('signed_in');}}
   /* the account held something this device did not: redraw whatever is on screen from the joined copy */
   if(kind==='merged'){if(!B.on)session=null;syncMem();Learn.train(Store.sessions);const sc=document.body.dataset.screen;if(['open','home','memory','week','setup'].includes(sc))show(sc==='setup'&&hasGoal()?'open':sc);}});
 Sync.init();
@@ -422,7 +452,7 @@ RENDER.memory=()=>{acctUI();const p=Store.profile||{};const dl=$('#memProfile');
     const b=el('button','link','Delete');b.onclick=()=>{Store.removeSession(s.id);syncMem();RENDER.memory();};li.append(k,b);ul.append(li);}
   if(!ul.children.length)ul.append(el('li','fine','No sessions yet.'));};
 $('#memExport').onclick=()=>{const a=el('a');a.href=URL.createObjectURL(new Blob([Store.exportJSON()],{type:'application/json'}));a.download='breathing-room-memory.json';document.body.append(a);a.click();a.remove();};
-$('#memWipe').onclick=()=>{const b=$('#memWipe');if(b.dataset.confirm){Sync.wipeRemote();Store.wipe();Sky.setMemories([]);try{localStorage.removeItem('br.prefs');}catch(e){}b.textContent='Delete everything';delete b.dataset.confirm;delete prefs.reminder;delete prefs.tour;show('open');return;}
+$('#memWipe').onclick=()=>{const b=$('#memWipe');if(b.dataset.confirm){Sync.wipeRemote();Store.wipe();Events.forget();Sky.setMemories([]);try{localStorage.removeItem('br.prefs');}catch(e){}b.textContent='Delete everything';delete b.dataset.confirm;delete prefs.reminder;delete prefs.tour;delete prefs.pay;delete prefs.signed;show('open');return;}
   b.dataset.confirm='1';b.textContent='Tap again to delete everything';setTimeout(()=>{delete b.dataset.confirm;b.textContent='Delete everything';},4000);};
 
 

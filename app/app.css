@@ -295,3 +295,7 @@ body[data-screen="setup"] .steps{display:none}
 .acct form{display:grid;gap:12px;justify-items:start}
 .acct form .field{width:100%}
 .acct .link{justify-self:start}
+
+/* opening: the one line that says what this is */
+#open .opsub{max-width:34ch;margin:0 auto;opacity:.86}
+#open .opsub[hidden]{display:none}
