@@ -210,6 +210,7 @@
     <p class="body" id="dnBody"></p>
     <section class="howbox glass" id="dnHow" hidden></section>
     <p class="small mute" id="dnStreak"></p>
+    <button class="link" id="dnKeep" hidden>Save your progress to an account</button>
     <section class="remind glass" id="dnRemind" hidden>
       <h2 class="h3">Make tomorrow automatic</h2>
       <p class="body">People who keep a habit tie it to a fixed time. Pick yours and add a short daily event to your calendar.</p>
@@ -290,7 +291,17 @@
 <section class="screen scroll" id="memory" aria-labelledby="meH" hidden>
   <div class="col">
     <h1 class="h" id="meH">What Breathing Room remembers</h1>
-    <p class="body mute">The guide uses this to shape your plan and your daily step. It is stored in this browser. Your goal and recent steps are sent to the AI guide when it writes for you. <a href="privacy.html" target="_blank" rel="noopener">Privacy</a></p>
+    <p class="body mute">The guide uses this to shape your plan and your daily step. It is stored in this browser, and in your account if you sign in. Your goal and recent steps are sent to the AI guide when it writes for you. <a href="privacy.html" target="_blank" rel="noopener">Privacy</a></p>
+    <section class="glass acct" id="acct" hidden>
+      <h2 class="h3" id="acctH">Keep your progress</h2>
+      <p class="body" id="acctBody"></p>
+      <form id="acctForm">
+        <label class="field"><span>Email</span><input type="email" id="acctEmail" autocomplete="email" inputmode="email" required placeholder="you@example.com"></label>
+        <button class="pill" id="acctSend" type="submit">Email me a sign-in link</button>
+      </form>
+      <p class="small mute" id="acctStatus" aria-live="polite"></p>
+      <button class="link" id="acctOut" hidden>Sign out</button>
+    </section>
     <dl class="mem" id="memProfile"></dl>
     <h2 class="h2">Your sessions</h2>
     <ul class="mem list" id="memSessions"></ul>

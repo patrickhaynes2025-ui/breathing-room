@@ -7,6 +7,7 @@ import {Guide} from './guide.js';
 import {Guide2,goalKind,templateSteps,withHow} from './ai.js';
 import {Learn} from './learn.js';
 import {Remind} from './remind.js';
+import {Sync} from './sync.js';
 Learn.train(Store.sessions);
 
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
@@ -286,7 +287,7 @@ RENDER.do=()=>{const p=Store.profile||{};const prof=(KNOW&&KNOW.professions[p.pr
   $('#doSave').onclick=()=>{const own=$('#actOwn').value.trim();const x=own?withHow(p.goal,own):act;const a=x.step;if(!session)session=Store.openToday();
     Store.update(session.id,{action:a,how:{done:x.done,how:x.how,tip:x.tip,minutes:x.minutes},predicted:Math.round(Learn.predict(a,Store.sessions,{mile:mi,own:!!own})*100)/100,actionOwn:!!$('#actOwn').value.trim(),intention:intent,mile:mi,finishedAt:new Date().toISOString()});Store.track('action_set',{own:!!$('#actOwn').value.trim()});
     score.chime();syncMem();Sky.welcome(Store.sessions.filter(x=>x.action).length-1);show('done');};};
-RENDER.done=()=>{remindCard($('#dnRemind'));const s=Store.today();$('#dnBody').textContent=Guide.closing(s);if(s&&s.how)showHow($('#dnHow'),{step:s.action,...s.how},'Your step, and how to do it well');else $('#dnHow').hidden=true;const st=stats();$('#dnStreak').textContent=st.streak>1?st.streak+' days in a row':'Day one. Come back tomorrow.';};
+RENDER.done=()=>{$('#dnKeep').hidden=!Sync.available||!!Sync.user;remindCard($('#dnRemind'));const s=Store.today();$('#dnBody').textContent=Guide.closing(s);if(s&&s.how)showHow($('#dnHow'),{step:s.action,...s.how},'Your step, and how to do it well');else $('#dnHow').hidden=true;const st=stats();$('#dnStreak').textContent=st.streak>1?st.streak+' days in a row':'Day one. Come back tomorrow.';};
 $('#dnHome').onclick=()=>{bed();show('open');};
 
 /* ---------- dusk: the evening session ----------
@@ -356,7 +357,23 @@ $('#rsCancel').onclick=()=>sheet(false);
 $('#resetSheet').onclick=e=>{if(e.target===$('#resetSheet'))sheet(false);};
 addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#resetSheet').hidden)sheet(false);});
 $('#rsToday').onclick=()=>{haltSession();const t=Store.today();if(t)Store.removeSession(t.id);syncMem();Learn.train(Store.sessions);Store.track('restart_today');sheet(false);show('open');};
-$('#rsAll').onclick=()=>{haltSession();Store.wipe();Sky.setMemories([]);try{localStorage.removeItem('br.prefs');}catch(e){}delete prefs.reminder;delete prefs.tour;Learn.train(Store.sessions);sheet(false);show('open');};
+$('#rsAll').onclick=()=>{haltSession();Sync.wipeRemote();Store.wipe();Sky.setMemories([]);try{localStorage.removeItem('br.prefs');}catch(e){}delete prefs.reminder;delete prefs.tour;Learn.train(Store.sessions);sheet(false);show('open');};
+
+/* ---------- optional account ----------
+   Signing in saves the goal, plan and history to the person's account so they survive a new phone
+   or a cleared browser. Everything still works without it. */
+function acctUI(){const box=$('#acct');if(!Sync.available){box.hidden=true;return;}box.hidden=false;const u=Sync.user;
+  $('#acctForm').hidden=!!u;$('#acctOut').hidden=!u;$('#acctH').textContent=u?'Your progress is saved':'Keep your progress';
+  $('#acctBody').textContent=u?'Signed in as '+u.email+'. Your goal, plan and history are saved to your account and follow you to any device you sign in on.'
+    :'Sign in with your email and your goal, plan and history are saved to your account, so a new phone or a cleared browser does not lose them. No password needed.';}
+$('#acctForm').onsubmit=async e=>{e.preventDefault();const em=$('#acctEmail').value.trim();if(!em)return;$('#acctSend').disabled=true;$('#acctStatus').textContent='Sending…';
+  const r=await Sync.signIn(em);$('#acctSend').disabled=false;$('#acctStatus').textContent=r.ok?'Check your email for a sign-in link, and open it on this device.':r.message;};
+$('#acctOut').onclick=async()=>{score.tick();await Sync.signOut();$('#acctStatus').textContent='Signed out. Your progress is still on this device.';acctUI();};
+$('#dnKeep').onclick=()=>{score.tick();show('memory');};
+Sync.onChange(kind=>{acctUI();if(kind==='auth'&&Sync.user)$('#acctStatus').textContent='';
+  /* the account held something this device did not: redraw whatever is on screen from the joined copy */
+  if(kind==='merged'){if(!B.on)session=null;syncMem();Learn.train(Store.sessions);const sc=document.body.dataset.screen;if(['open','home','memory','week','setup'].includes(sc))show(sc==='setup'&&hasGoal()?'open':sc);}});
+Sync.init();
 
 /* ---------- week ---------- */
 function stats(){const S=Store.sessions.filter(s=>s.breathSec||s.action);const days=new Set(S.map(s=>s.day));
@@ -392,7 +409,7 @@ RENDER.week=()=>{const s=stats();const ol=$('#days');ol.textContent='';
 
 /* ---------- memory ---------- */
 const LAB={goal:'90-day goal',profession:'Field',moneyGoal:'Money focus',location:'Where you are',sessionLength:'Preferred session length'};
-RENDER.memory=()=>{const p=Store.profile||{};const dl=$('#memProfile');dl.textContent='';
+RENDER.memory=()=>{acctUI();const p=Store.profile||{};const dl=$('#memProfile');dl.textContent='';
   for(const k of Object.keys(LAB)){if(p[k]==null)continue;const row=el('div');const kk=el('div','k');let v=p[k];if(k==='profession')v=(PROFS.find(x=>x[0]===v)||[,v])[1];if(k==='sessionLength')v=v+' minutes';
     kk.append(el('dt',null,LAB[k]),el('dd',null,String(v)));const b=el('button','link','Forget');b.onclick=()=>{Store.forgetProfileField(k);RENDER.memory();};row.append(kk,b);dl.append(row);}
   if(p.plan){const row=el('div');const kk=el('div','k');kk.append(el('dt',null,'Plan'),el('dd',null,p.plan.milestones.map((m,i)=>(i+1)+'. '+m.title+(m.done?' (reached)':'')).join('  ')));
@@ -405,7 +422,7 @@ RENDER.memory=()=>{const p=Store.profile||{};const dl=$('#memProfile');dl.textCo
     const b=el('button','link','Delete');b.onclick=()=>{Store.removeSession(s.id);syncMem();RENDER.memory();};li.append(k,b);ul.append(li);}
   if(!ul.children.length)ul.append(el('li','fine','No sessions yet.'));};
 $('#memExport').onclick=()=>{const a=el('a');a.href=URL.createObjectURL(new Blob([Store.exportJSON()],{type:'application/json'}));a.download='breathing-room-memory.json';document.body.append(a);a.click();a.remove();};
-$('#memWipe').onclick=()=>{const b=$('#memWipe');if(b.dataset.confirm){Store.wipe();Sky.setMemories([]);try{localStorage.removeItem('br.prefs');}catch(e){}b.textContent='Delete everything';delete b.dataset.confirm;delete prefs.reminder;delete prefs.tour;show('open');return;}
+$('#memWipe').onclick=()=>{const b=$('#memWipe');if(b.dataset.confirm){Sync.wipeRemote();Store.wipe();Sky.setMemories([]);try{localStorage.removeItem('br.prefs');}catch(e){}b.textContent='Delete everything';delete b.dataset.confirm;delete prefs.reminder;delete prefs.tour;show('open');return;}
   b.dataset.confirm='1';b.textContent='Tap again to delete everything';setTimeout(()=>{delete b.dataset.confirm;b.textContent='Delete everything';},4000);};
 
 

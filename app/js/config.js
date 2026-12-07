@@ -8,8 +8,8 @@ export const CONFIG = {
   INHALE_SHARE: 0.4,
   BREATHE_SECONDS: 180,
   MEASURE_SECONDS: 30,
-  /* Backend. Empty in v0.1: memory lives on this device only. */
-  SUPABASE_URL: '', SUPABASE_ANON_KEY: '',
+  /* Backend for optional accounts: the Atlas Supabase project, which Breathing Room shares (its own table, br_state). The key is the browser-safe publishable key. */
+  SUPABASE_URL: 'https://oktvhewcxuencrmfsdda.supabase.co', SUPABASE_ANON_KEY: 'sb_publishable_AS5g2_Xaxr6IPp8CCwYfaQ_8g1QirJN',
   HELPLINE_URL: 'https://findahelpline.com',
   /* Where reminders link back to. Empty: the page's own address. Set this to the live URL once deployed. */
   APP_URL: 'https://breathing-room-five.vercel.app',

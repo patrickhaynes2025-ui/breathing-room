@@ -289,3 +289,9 @@ body[data-screen="setup"] .steps{display:none}
 .mark{min-height:44px}
 .tourcard{max-height:calc(100dvh - 200px);overflow:auto}
 .foot span a{color:inherit}
+
+/* optional account: one quiet card at the top of Memory */
+.acct{display:grid;gap:12px}
+.acct form{display:grid;gap:12px;justify-items:start}
+.acct form .field{width:100%}
+.acct .link{justify-self:start}
